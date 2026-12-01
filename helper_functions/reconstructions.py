@@ -81,7 +81,7 @@ def shred_sdn_reconstructions(windows, hidden_dim, model_type, num_sensors, num_
     return test_recons
 
 
-def pod_reconstructions(windows, num_modes, num_sensors, pod_basis, sensor_locations, sensor_placement):
+def pod_reconstructions(windows, num_modes, num_sensors, pod_basis, sensor_locations, sensor_placement, cond_warn=1e3):
     """Gappy POD reconstruction of the test windows (POD basis comes from the full training data)
 
     Args:
@@ -91,6 +91,7 @@ def pod_reconstructions(windows, num_modes, num_sensors, pod_basis, sensor_locat
         pod_basis (numpy array): POD basis, U, from training data, shape (m, >= num_modes)
         sensor_locations (numpy array): sensor locations corresponding to indices in the full-field data
         sensor_placement (str): type of sensor placement to use; choices are random or QR
+        cond_warn (float, optional): warn if cond(A) exceeds this
 
     Returns:
         test_recons (numpy array): normalised reconstructions, shape (N, m)
@@ -102,9 +103,13 @@ def pod_reconstructions(windows, num_modes, num_sensors, pod_basis, sensor_locat
     U_r = pod_basis[:, :num_modes]  # Take number of modes of U_r
     A = U_r[sensor_locations[:num_sensors], :]  # shape (p, r)
     # A == C @ U_r -> the sensor rows of U_r
+    # Where C is an m × N sensing matrix – with m being the number of sensors and
+    # N being the dimensions of the high dimensional space xt – where each row has a one in the
+    # column that corresponds with the index location of the sensor in the high-dimensional space,
+    # and zeros elsewhere
     
-    cond = np.linalg.cond(A)
-    if cond > 1e10:
+    cond = np.linalg.cond(A)  # warn if cond(C @ U_r) exceeds this
+    if cond > cond_warn:
         print(f"Warning: C @ U_r is ill-conditioned (cond={cond:.2e}) "
             f"for placement='{sensor_placement}'.")
 
@@ -115,7 +120,7 @@ def pod_reconstructions(windows, num_modes, num_sensors, pod_basis, sensor_locat
 
 
 def select_num_modes(val_windows, num_sensors, sensor_locations,
-                     sensor_placement, U, candidate_rs=None):
+                     sensor_placement, pod_basis, candidate_rs=None):
     """Choose r (< p) by minimising reconstruction error on validation data.
 
     Args:
@@ -134,11 +139,11 @@ def select_num_modes(val_windows, num_sensors, sensor_locations,
 
     val_truth = val_windows["truth"]  # true normalised full fields for the validation windows, shape (N, m)
 
-    errors = {}
+    errors, = {}
     for r in candidate_rs:
         recons = pod_reconstructions(val_windows, r, num_sensors, sensor_locations,
-                                     sensor_placement, U, cond_warn=np.inf)
-        
+                                     sensor_placement, pod_basis, cond_warn=np.inf)
+        # switch the conditioning warning off during the sweep, using cond_warn=infinity
         errors[r] = np.linalg.norm(recons - val_truth) / np.linalg.norm(val_truth)
 
     best_r = min(errors, key=errors.get)

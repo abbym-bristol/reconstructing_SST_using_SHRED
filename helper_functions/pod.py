@@ -13,13 +13,14 @@ def svd_basis(data_matrix, num_modes=None):
         data_matrix (numpy array): training dataset of shape (N (number of training samples) x m (full-field size))
         num_modes (int, optional): number of POD modes to use, r
 
-    Returns:
+    Returns one of the following, depending on if num_modes is None:
+        U (numpy array): POD basis, U, from training data, shape (m, >= num_modes)
         U_r (numpy array): POD basis of the first num_sensors POD modes
     """
     X_train = data_matrix.T  # invert to shape (m x N)
     U, S, Vt = np.linalg.svd(X_train, full_matrices=False)
 
-    if num_modes:
+    if num_modes is not None:
         U_r = U[:, :num_modes] # first num_modes POD modes
         return U_r  # return first num_modes of U
     else:
@@ -40,8 +41,7 @@ def qr_place(data_matrix, num_sensors):
 
     Returns:
         sensor_locs (numpy array): indexes of the sensor locations to use for the model,
-            optimised using QR decomposition.
-        U_r (numpy array): POD basis of the first num_sensors POD modes
+            optimised using QR decomposition
     """
     U_r = svd_basis(data_matrix, num_sensors)
 
