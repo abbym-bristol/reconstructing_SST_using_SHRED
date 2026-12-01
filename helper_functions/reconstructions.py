@@ -114,6 +114,37 @@ def pod_reconstructions(windows, num_modes, num_sensors, pod_basis, sensor_locat
     return test_recons
 
 
+def select_num_modes(val_windows, num_sensors, sensor_locations,
+                     sensor_placement, U, candidate_rs=None):
+    """Choose r (< p) by minimising reconstruction error on validation data.
+
+    Args:
+        val_windows (dict): validation windows from build_windows
+        num_sensors (int): number of synthetic sensors, p
+        pod_basis (numpy array): POD basis, U, from training data, shape (m, >= num_modes)
+        sensor_locations (numpy array): sensor locations corresponding to indices in the full-field data
+        sensor_placement (str): type of sensor placement to use; choices are random or QR
+        candidate_rs (iterable, optional): values of r to try; defaults to 1, .., p-1
+
+    Returns:
+        best_r (int), errors (dict r -> relative L2 error)
+    """
+    if candidate_rs is None:
+        candidate_rs = range(1, num_sensors)
+
+    val_truth = val_windows["truth"]  # true normalised full fields for the validation windows, shape (N, m)
+
+    errors = {}
+    for r in candidate_rs:
+        recons = pod_reconstructions(val_windows, r, num_sensors, sensor_locations,
+                                     sensor_placement, U, cond_warn=np.inf)
+        
+        errors[r] = np.linalg.norm(recons - val_truth) / np.linalg.norm(val_truth)
+
+    best_r = min(errors, key=errors.get)
+    return best_r, errors
+
+
 def rbfi_reconstructions(test_windows, lats, longs, sensor_coords):
     """RBF interpolation reconstruction of the test windows
 

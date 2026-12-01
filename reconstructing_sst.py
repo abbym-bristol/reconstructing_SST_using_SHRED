@@ -28,7 +28,6 @@ import torch
 
 # Local imports
 from helper_functions.area_weighting import LatLongGrid, infer_resolution
-from helper_functions.pod import select_num_modes
 from helper_functions.preprocess_data import (
     load_dataset,
     preprocess_data,
@@ -36,6 +35,7 @@ from helper_functions.preprocess_data import (
 from helper_functions.reconstructions import (
     pod_reconstructions,
     rbfi_reconstructions,
+    select_num_modes,
     shred_sdn_reconstructions,
 )
 from helper_functions.saving import JsonEncoder
