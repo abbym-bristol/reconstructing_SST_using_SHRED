@@ -139,7 +139,7 @@ def select_num_modes(val_windows, num_sensors, sensor_locations,
 
     val_truth = val_windows["truth"]  # true normalised full fields for the validation windows, shape (N, m)
 
-    errors, = {}
+    errors = {}
     for r in candidate_rs:
         recons = pod_reconstructions(val_windows, r, num_sensors, sensor_locations,
                                      sensor_placement, pod_basis, cond_warn=np.inf)
