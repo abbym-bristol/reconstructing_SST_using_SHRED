@@ -81,16 +81,16 @@ def shred_sdn_reconstructions(windows, hidden_dim, model_type, num_sensors, num_
     return test_recons
 
 
-def pod_reconstructions(windows, num_modes, num_sensors, sensor_locations, sensor_placement, U_r):
+def pod_reconstructions(windows, num_modes, num_sensors, pod_basis, sensor_locations, sensor_placement):
     """Gappy POD reconstruction of the test windows (POD basis comes from the full training data)
 
     Args:
         windows (dict): windows from build_windows (either test or val if using select_num_modes)
         num_modes (int): number of POD modes to use, r (must satisfy r < p)
-        num_sensors (int): number of synthetic sensors to use
+        num_sensors (int): number of synthetic sensors, p
+        pod_basis (numpy array): POD basis, U, from training data, shape (m, >= num_modes)
         sensor_locations (numpy array): sensor locations corresponding to indices in the full-field data
         sensor_placement (str): type of sensor placement to use; choices are random or QR
-        U_r (numpy array): POD basis of the first num_sensors POD modes
 
     Returns:
         test_recons (numpy array): normalised reconstructions, shape (N, m)
@@ -99,7 +99,7 @@ def pod_reconstructions(windows, num_modes, num_sensors, sensor_locations, senso
         raise ValueError(f"Need num_modes < num_sensors for an overdetermined "
                          f"system (got r={num_modes}, p={num_sensors}).")
 
-    U_r = U_r[:, :num_modes]  # Take number of modes of U_r
+    U_r = pod_basis[:, :num_modes]  # Take number of modes of U_r
     A = U_r[sensor_locations[:num_sensors], :]  # shape (p, r)
     # A == C @ U_r -> the sensor rows of U_r
     
@@ -139,7 +139,5 @@ def rbfi_reconstructions(test_windows, lats, longs, sensor_coords):
             smoothing=0.0, # raise this (e.g. 1e-2–1e0) if sensors are noisy
         )
         rbf_recons[j] = interpolator(full_coords)
-
-
 
     return rbf_recons

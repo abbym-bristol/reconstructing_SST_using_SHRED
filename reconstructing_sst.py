@@ -89,7 +89,7 @@ if __name__ == "__main__":
         os.makedirs(directory, exist_ok=True)
 
         data, lats, longs, dates = load_dataset(args.area, args.dataset)
-        pp_data, dates_dict, norm_model, sensor_locations, sensor_coords, U_r, bulk_mean = preprocess_data(
+        pp_data, dates_dict, norm_model, sensor_locations, sensor_coords, U, bulk_mean = preprocess_data(
             anomaly=args.anomaly, data=data, dates=dates, lats=lats, longs=longs,
             num_sensors=args.num_sensors, sensor_placement=args.sensor_placement)
 
@@ -138,10 +138,10 @@ if __name__ == "__main__":
                 recons_norm = shred_sdn_reconstructions(windows, hidden_dim=args.hidden_dim, model_type=model_type,
                                                         num_sensors=args.num_sensors, num_points=num_points, weights=weights)
             elif model_type == "POD":
-                best_r, val_errors = select_num_modes(val_windows=windows["val"], num_sensors=args.num_sensors,
-                                                      sensor_locations=sensor_locations, sensor_placement=args.sensor_placement, U_r=U_r)
-                recons_norm = pod_reconstructions(windows=windows["test"], num_modes=best_r, num_sensors=args.num_sensors, sensor_locations=sensor_locations,
-                                                sensor_placement=args.sensor_placement, U_r=U_r)
+                best_r, val_errors = select_num_modes(val_windows=windows["val"], num_sensors=args.num_sensors, pod_basis=U,
+                                                      sensor_locations=sensor_locations, sensor_placement=args.sensor_placement)
+                recons_norm = pod_reconstructions(windows=windows["test"], num_modes=best_r, num_sensors=args.num_sensors, 
+                                                  pod_basis=U, sensor_locations=sensor_locations, sensor_placement=args.sensor_placement)
             elif model_type == "RBFI":
                 recons_norm = rbfi_reconstructions(windows["test"], lats=lats, longs=longs, sensor_coords=sensor_coords)
             else:
