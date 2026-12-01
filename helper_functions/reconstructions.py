@@ -81,12 +81,12 @@ def shred_sdn_reconstructions(windows, hidden_dim, model_type, num_sensors, num_
     return test_recons
 
 
-def pod_reconstructions(test_windows, lats, num_sensors, sensor_locations, sensor_placement, U_r):
+def pod_reconstructions(windows, num_modes, num_sensors, sensor_locations, sensor_placement, U_r):
     """Gappy POD reconstruction of the test windows (POD basis comes from the full training data)
 
     Args:
-        test_windows (dict): test windows from build_windows
-        lats (numpy array): array of latitudes corresponding to full-field shape of reconstructions
+        windows (dict): windows from build_windows (either test or val if using select_num_modes)
+        num_modes (int): number of POD modes to use, r (must satisfy r < p)
         num_sensors (int): number of synthetic sensors to use
         sensor_locations (numpy array): sensor locations corresponding to indices in the full-field data
         sensor_placement (str): type of sensor placement to use; choices are random or QR
@@ -95,18 +95,20 @@ def pod_reconstructions(test_windows, lats, num_sensors, sensor_locations, senso
     Returns:
         test_recons (numpy array): normalised reconstructions, shape (N, m)
     """
-    C = np.zeros((num_sensors, len(lats)))
-    for i in range(num_sensors):
-        C[i, sensor_locations[i]] = 1
+    if num_modes >= num_sensors:
+        raise ValueError(f"Need num_modes < num_sensors for an overdetermined "
+                         f"system (got r={num_modes}, p={num_sensors}).")
 
-    A = C @ U_r
-
+    U_r = U_r[:, :num_modes]  # Take number of modes of U_r
+    A = U_r[sensor_locations[:num_sensors], :]  # shape (p, r)
+    # A == C @ U_r -> the sensor rows of U_r
+    
     cond = np.linalg.cond(A)
     if cond > 1e10:
         print(f"Warning: C @ U_r is ill-conditioned (cond={cond:.2e}) "
             f"for placement='{sensor_placement}'.")
 
-    coeffs, *_ = np.linalg.lstsq(A, test_windows["sensor_now"].T, rcond=None)
+    coeffs, *_ = np.linalg.lstsq(A, windows["sensor_now"].T, rcond=None)
     test_recons = (U_r @ coeffs).T
     
     return test_recons
@@ -137,5 +139,7 @@ def rbfi_reconstructions(test_windows, lats, longs, sensor_coords):
             smoothing=0.0, # raise this (e.g. 1e-2–1e0) if sensors are noisy
         )
         rbf_recons[j] = interpolator(full_coords)
+
+
 
     return rbf_recons
