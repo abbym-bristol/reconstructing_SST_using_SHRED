@@ -100,7 +100,7 @@ def pod_reconstructions(windows, num_modes, num_sensors, pod_basis, sensor_locat
         raise ValueError(f"Need num_modes < num_sensors for an overdetermined "
                          f"system (got r={num_modes}, p={num_sensors}).")
 
-    U_r = pod_basis[:, :num_modes]  # Take number of modes of U_r
+    U_r = pod_basis[:, :num_modes]  # Take number of modes of U
     A = U_r[sensor_locations[:num_sensors], :]  # shape (p, r)
     # A == C @ U_r -> the sensor rows of U_r
     # Where C is an m × N sensing matrix – with m being the number of sensors and
@@ -141,8 +141,9 @@ def select_num_modes(val_windows, num_sensors, sensor_locations,
 
     errors = {}
     for r in candidate_rs:
-        recons = pod_reconstructions(val_windows, r, num_sensors, sensor_locations,
-                                     sensor_placement, pod_basis, cond_warn=np.inf)
+        recons = pod_reconstructions(windows=val_windows, num_modes=r, num_sensors=num_sensors,
+                                     sensor_locations=sensor_locations, sensor_placement=sensor_placement,
+                                     pod_basis=pod_basis, cond_warn=np.inf)
         # switch the conditioning warning off during the sweep, using cond_warn=infinity
         errors[r] = np.linalg.norm(recons - val_truth) / np.linalg.norm(val_truth)
 
