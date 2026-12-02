@@ -81,14 +81,17 @@ if __name__ == "__main__":
     if unknown:
         parser.error(f"Unknown model(s): {', '.join(sorted(unknown))}. Choose from {sorted(VALID_MODELS)}")
 
+    # Load data once for all sensor locs
+    data, lats, longs, dates = load_dataset(args.area, args.dataset)
+
     for i in range(NUM_SENSOR_LOCS):
         print(f"Training models for location {i}/{NUM_SENSOR_LOCS}")
         # ---------- Shared set up (identical for every model) ----------
-        # Load and reformat data
+        # Make directory
         directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}/loc_{i}"
         os.makedirs(directory, exist_ok=True)
 
-        data, lats, longs, dates = load_dataset(args.area, args.dataset)
+        # Preprocess data
         pp_data, dates_dict, norm_model, sensor_locations, sensor_coords, U, bulk_mean = preprocess_data(
             anomaly=args.anomaly, data=data, dates=dates, lats=lats, longs=longs,
             num_sensors=args.num_sensors, sensor_placement=args.sensor_placement)
