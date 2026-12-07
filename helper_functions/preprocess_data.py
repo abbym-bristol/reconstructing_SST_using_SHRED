@@ -151,7 +151,7 @@ def preprocess_data(anomaly, data, dates, lats, longs, num_sensors, sensor_place
         sc (class): MinMaxScaler() class fitted on the training data
         sensor_locations (numpy array): sensor locations corresponding to indices in the full-field data
         sensor_coords (tuple): (longs, lats) of each sensor
-        U_r (numpy array): POD basis of the first num_sensors POD modes
+        U (numpy array): POD basis from training data, shape (m, >= num_modes)
         bulk_mean (numpy array or None): training mean if anomaly is True
     """
     print("Preprocessing data...")
@@ -179,13 +179,14 @@ def preprocess_data(anomaly, data, dates, lats, longs, num_sensors, sensor_place
     # Sensor placement
     if sensor_placement == "random":
         sensor_locations = np.random.choice(data.shape[1], size=num_sensors, replace=False)
-        U_r = svd_basis(train_data, num_sensors)  # Set POD basis
     elif sensor_placement == "QR":
-        sensor_locations, U_r = qr_place(train_data, num_sensors)
+        sensor_locations = qr_place(train_data, num_sensors)
     else:
         raise ValueError("Incorrect placement of sensors specified")
 
     sensor_coords=(longs[sensor_locations], lats[sensor_locations])
     print(f"\tSensor location indexes will be: {sensor_locations}")
 
-    return data_dict, dates_dict, sc, sensor_locations, sensor_coords, U_r, bulk_mean
+    U = svd_basis(train_data)  # Get POD basis for training data, not restricted to set number of modes
+
+    return data_dict, dates_dict, sc, sensor_locations, sensor_coords, U, bulk_mean

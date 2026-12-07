@@ -32,12 +32,13 @@ from helper_functions.preprocess_data import (
     load_dataset,
     preprocess_data,
 )
-from helper_functions.saving import JsonEncoder
-from helper_functions.training import (
+from helper_functions.reconstructions import (
     pod_reconstructions,
     rbfi_reconstructions,
+    select_num_modes,
     shred_sdn_reconstructions,
 )
+from helper_functions.saving import JsonEncoder
 from helper_functions.windows import build_windows
 
 np.random.seed(42)
@@ -80,15 +81,18 @@ if __name__ == "__main__":
     if unknown:
         parser.error(f"Unknown model(s): {', '.join(sorted(unknown))}. Choose from {sorted(VALID_MODELS)}")
 
+    # Load data once for all sensor locs
+    data, lats, longs, dates = load_dataset(args.area, args.dataset)
+
     for i in range(NUM_SENSOR_LOCS):
         print(f"Training models for location {i}/{NUM_SENSOR_LOCS}")
         # ---------- Shared set up (identical for every model) ----------
-        # Load and reformat data
+        # Make directory
         directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}/loc_{i}"
         os.makedirs(directory, exist_ok=True)
 
-        data, lats, longs, dates = load_dataset(args.area, args.dataset)
-        pp_data, dates_dict, norm_model, sensor_locations, sensor_coords, U_r, bulk_mean = preprocess_data(
+        # Preprocess data
+        pp_data, dates_dict, norm_model, sensor_locations, sensor_coords, U, bulk_mean = preprocess_data(
             anomaly=args.anomaly, data=data, dates=dates, lats=lats, longs=longs,
             num_sensors=args.num_sensors, sensor_placement=args.sensor_placement)
 
@@ -137,8 +141,10 @@ if __name__ == "__main__":
                 recons_norm = shred_sdn_reconstructions(windows, hidden_dim=args.hidden_dim, model_type=model_type,
                                                         num_sensors=args.num_sensors, num_points=num_points, weights=weights)
             elif model_type == "POD":
-                recons_norm = pod_reconstructions(windows["test"], lats=lats, num_sensors=args.num_sensors, sensor_locations=sensor_locations,
-                                                sensor_placement=args.sensor_placement, U_r=U_r)
+                best_r, val_errors = select_num_modes(val_windows=windows["val"], num_sensors=args.num_sensors, pod_basis=U,
+                                                      sensor_locations=sensor_locations, sensor_placement=args.sensor_placement)
+                recons_norm = pod_reconstructions(windows=windows["test"], num_modes=best_r, num_sensors=args.num_sensors, 
+                                                  pod_basis=U, sensor_locations=sensor_locations, sensor_placement=args.sensor_placement)
             elif model_type == "RBFI":
                 recons_norm = rbfi_reconstructions(windows["test"], lats=lats, longs=longs, sensor_coords=sensor_coords)
             else:
