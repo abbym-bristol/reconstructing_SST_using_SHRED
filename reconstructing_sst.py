@@ -72,7 +72,7 @@ if __name__ == "__main__":
     parser.add_argument("-l", "--lags", help="Lags (sequence length in weeks)", default=52, type=int)
     parser.add_argument("-r", "--area", help="Area of ocean to use", default="NA", choices=["world", "NA", "GS"])
     parser.add_argument("-p", "--sensor_placement", help="Type of sensor placement to use; choices are random or QR", choices=["random", "QR"], default="random")
-    parser.add_argument("-n", "--num_sensor_locs", help="Number of sensor locations to run experiment over", default=10)
+    parser.add_argument("-n", "--num_sensor_locs", help="Number of sensor locations to run experiment over", default=10, type=int)
     
 
     args = parser.parse_args()
