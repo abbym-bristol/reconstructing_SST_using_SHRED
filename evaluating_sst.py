@@ -44,13 +44,11 @@ if __name__ == "__main__":
     parser.add_argument("num_sensors", help="Number of synthetic sensors to use, integer", type=int)
 
     # Optional - Bool flags
-    parser.add_argument("-a", "--anomaly", action="store_true", help="Use anomalies to train if this flag is used")
     parser.add_argument("-w", "--weighted", action="store_true", help="Use area weighted metrics in evaluation if this flag is used")
 
     # Optional - defaults set
     parser.add_argument("-f", "--filepath", help="File path to save results under",
                         default="Reconstructions/Static/")
-    parser.add_argument("-d", "--hidden_dim", help="Hidden dimension for sequence model", type=int, default=128)
     parser.add_argument("-l", "--lags", help="Lags (sequence length in weeks)", default=52, type=int)
     parser.add_argument("-r", "--area", help="Area of ocean to use", default="NA", choices=["world", "NA", "GS"])
     parser.add_argument("-p", "--sensor_placement", help="Type of sensor placement to use; choices are random or QR", choices=["random", "QR"], default="random")
@@ -75,7 +73,7 @@ if __name__ == "__main__":
     metrics_dict = {}
     test_recons_dict = {}
 
-    for name in args.models:
+    for model_type in args.models:
         r2 = []
         mae = []
         mse = []
@@ -89,7 +87,7 @@ if __name__ == "__main__":
             # TODO - Store weights only once in reconstructing_sst.py, and use same for all locs
             #       Then can have experiment level weight stored in metadata to pull and use here!!!
             weights = metadata["weights"]
-            test_recons = np.load(f"{path}/{name}/recons.npy")
+            test_recons = np.load(f"{path}/{model_type}/recons.npy")
             loc_recons[os.path.basename(os.path.normpath(path))] = test_recons
 
             if args.dataset == "NOAA":
@@ -107,10 +105,10 @@ if __name__ == "__main__":
             mse.append(metrics["MSE"])
             mae.append(metrics["MAE"])
         
-        test_recons_dict[name] = loc_recons
+        test_recons_dict[model_type] = loc_recons
 
         # Combine for all models
-        metrics_dict[name] = {
+        metrics_dict[model_type] = {
             "R2": f"{np.mean(r2):.4f} +/- {np.std(r2):.4f}",
             "MSE": f"{np.mean(mse):.4f} +/- {np.std(mse):.4f}",
             "MAE": f"{np.mean(mae):.4f} +/- {np.std(mae):.4f}"
@@ -131,8 +129,8 @@ if __name__ == "__main__":
 
     for path in loc_paths:
         test_recons = {}
-        for model_name, recons in test_recons_dict.items():
-            test_recons[model_name] = recons[path.split("/")[-1]]
+        for model_type, recons in test_recons_dict.items():
+            test_recons[model_type] = recons[path.split("/")[-1]]
         # Area-weighted evaluation -> has to use area weighting regardless of whether the model was trained using weighting
         # ---------- Area-weighted mean SST over time ----------
         plot_area_weighted_mean_SST(y_pred=test_recons, y_true=ground_truth, area_weights=graph_weights,
