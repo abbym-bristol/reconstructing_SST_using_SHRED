@@ -84,12 +84,28 @@ if __name__ == "__main__":
     # Load data once for all sensor locs
     data, lats, longs, dates = load_dataset(args.area, args.dataset)
 
+    # Formulate weights for experiment (specific to dataset used)
+    resolution = infer_resolution(lats)
+    grid = LatLongGrid(args.area, resolution)
+    weights = grid.get_area_weights(lats, longs)
+    # NOTE: not mean-1 normalised so weighted losses will be on a different scale to the unweighted ones
+
+    # Save weights metadata
+    weights_metadata = {
+        "weights": weights,
+        "trained using area weighted loss": args.weighted
+    }
+    exp_directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}"
+    print("\tSaving metadata under: ", exp_directory)
+    with open(f"{exp_directory}/metadata.json", 'w', encoding='utf-8') as f:
+        json.dump(weights_metadata, f, cls=JsonEncoder)
+
     for i in range(args.num_sensor_locs):
         print(f"Training models for location {i}/{args.num_sensor_locs}")
         # ---------- Shared set up (identical for every model) ----------
         # Make directory
-        directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}/loc_{i}"
-        os.makedirs(directory, exist_ok=True)
+        loc_directory = f"{exp_directory}/loc_{i}"
+        os.makedirs(loc_directory, exist_ok=True)
 
         # Preprocess data
         pp_data, dates_dict, norm_model, sensor_locations, sensor_coords, U, bulk_mean = preprocess_data(
@@ -102,26 +118,18 @@ if __name__ == "__main__":
     
         # Ground truth is computed and saved once, so it cannot differ between models
         test_ground_truth = norm_model.inverse_transform(windows["test"]["truth"])
-        np.save(f"{directory}/truth", test_ground_truth)
+        np.save(f"{loc_directory}/truth", test_ground_truth)
 
-        # Formulate weights for dataset
-        resolution = infer_resolution(lats)
-        grid = LatLongGrid(args.area, resolution)
-        weights = grid.get_area_weights(lats, longs)
-        # NOTE: not mean-1 normalised so weighted losses will be on a different scale to the unweighted ones
-    
         metadata = {
             "sensor_locations": list(sensor_locations),
             "sensor_coords": list(sensor_coords),
             "dates": dates_dict,
-            "test_lag_dates": windows["test"]["dates"],
-            "weights": weights,
-            "trained using area weighted loss": args.weighted
+            "test_lag_dates": windows["test"]["dates"]
         }
-        print("\tSaving metadata under: ", directory)
+        print("\tSaving metadata under: ", loc_directory)
         if bulk_mean is not None:
             metadata["bulk_mean"] = bulk_mean
-        with open(f"{directory}/metadata.json", 'w', encoding='utf-8') as f:
+        with open(f"{loc_directory}/metadata.json", 'w', encoding='utf-8') as f:
             json.dump(metadata, f, cls=JsonEncoder)
     
         num_points = len(lats)
@@ -135,7 +143,7 @@ if __name__ == "__main__":
         # ---------- Model reconstructions ----------
         for model_type in args.models:
             # Storage
-            model_directory = os.path.join(directory, model_type)
+            model_directory = os.path.join(loc_directory, model_type)
             print("Training...")
             
             os.makedirs(model_directory, exist_ok=True)
