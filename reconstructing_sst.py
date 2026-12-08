@@ -104,21 +104,19 @@ if __name__ == "__main__":
         test_ground_truth = norm_model.inverse_transform(windows["test"]["truth"])
         np.save(f"{directory}/truth", test_ground_truth)
 
-        if args.weighted:
-            print("\tLoss function will be area weighted")
-            resolution = infer_resolution(lats)
-            grid = LatLongGrid(args.area, resolution)
-            weights = grid.get_area_weights(lats, longs)
-            # NOTE: not mean-1 normalised so weighted losses will be on a different scale to the unweighted ones
-        else:
-            weights = None
+        # Formulate weights for dataset
+        resolution = infer_resolution(lats)
+        grid = LatLongGrid(args.area, resolution)
+        weights = grid.get_area_weights(lats, longs)
+        # NOTE: not mean-1 normalised so weighted losses will be on a different scale to the unweighted ones
     
         metadata = {
             "sensor_locations": list(sensor_locations),
             "sensor_coords": list(sensor_coords),
             "dates": dates_dict,
             "test_lag_dates": windows["test"]["dates"],
-            "weights": weights
+            "weights": weights,
+            "trained using area weighted loss": args.weighted
         }
         print("\tSaving metadata under: ", directory)
         if bulk_mean is not None:
@@ -127,6 +125,12 @@ if __name__ == "__main__":
             json.dump(metadata, f, cls=JsonEncoder)
     
         num_points = len(lats)
+        # Set weights for training (None if area-weighting not desired)
+        if args.weighted:
+            print("\tLoss function (SHRED and SDN) will be area weighted")
+        else:
+            print("\tLoss function (SHRED and SDN) will NOT be area weighted")
+            weights = None
 
         # ---------- Model reconstructions ----------
         for model_type in args.models:

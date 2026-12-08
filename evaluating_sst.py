@@ -68,8 +68,13 @@ if __name__ == "__main__":
     results_path = os.path.join(args.filepath, exp_path)
     print(results_path)
 
+    # Extract weights (regardless if they will be used)
+    exp_metadata = unpack_metadata(results_path+"/metadata.json")
+    weights = exp_metadata["weights"]
+
+    # Get paths for reconstructions produced for each variation in sensor locations
     loc_paths = [f for f in sorted(glob(os.path.join(results_path, "*/")))]
-    # print(loc_paths)
+
     metrics_dict = {}
     test_recons_dict = {}
 
@@ -84,9 +89,6 @@ if __name__ == "__main__":
             sensor_locs = metadata["sensor_locations"]
             sensor_coords = metadata["sensor_coords"]
             test_dates = metadata["test_lag_dates"]
-            # TODO - Store weights only once in reconstructing_sst.py, and use same for all locs
-            #       Then can have experiment level weight stored in metadata to pull and use here!!!
-            weights = metadata["weights"]
             test_recons = np.load(f"{path}/{model_type}/recons.npy")
             loc_recons[os.path.basename(os.path.normpath(path))] = test_recons
 
@@ -97,8 +99,7 @@ if __name__ == "__main__":
             # else not needed, because of args restriction
 
             # ---------- Metrics ----------
-            metric_weights = metric_weighting(area=args.area, arg_weighting=args.weighted,
-                                            lats=lats, longs=longs, weights=weights, y_true=ground_truth)
+            metric_weights = metric_weighting(arg_weighting=args.weighted, weights=weights)
             
             metrics = evaluate_metrics(y_true=ground_truth, y_pred=test_recons, weights=metric_weights, print_results=False)
             r2.append(metrics["R2"])
@@ -118,26 +119,17 @@ if __name__ == "__main__":
     print(metrics_dict)
 
     # ---------- Area-weighted evaluations: FOR EACH SENSOR LOC ----------
-    # TODO - Store weights only once in reconstructing_sst.py, and use same for all locs
-    #       Then can have experiment level weight stored in metadata to pull and use here!!!
-    if weights is not None:
-        graph_weights = weights  # See todo above: I know that these are the same for all locs so can do this for now
-    else:
-        resolution = infer_resolution(lats)
-        grid = LatLongGrid(args.area, resolution)
-        graph_weights = grid.get_area_weights(lats, longs)
-
     for path in loc_paths:
         test_recons = {}
         for model_type, recons in test_recons_dict.items():
             test_recons[model_type] = recons[path.split("/")[-1]]
         # Area-weighted evaluation -> has to use area weighting regardless of whether the model was trained using weighting
         # ---------- Area-weighted mean SST over time ----------
-        plot_area_weighted_mean_SST(y_pred=test_recons, y_true=ground_truth, area_weights=graph_weights,
+        plot_area_weighted_mean_SST(y_pred=test_recons, y_true=ground_truth, area_weights=weights,
                                     save_path=path, test_indices=TEST_INDICES)
 
         # ---------- Area-weighted mean error in SST over time ----------
-        difference = plot_area_weighted_mean_error(y_pred=test_recons, y_true=ground_truth, area_weights=graph_weights,
+        difference = plot_area_weighted_mean_error(y_pred=test_recons, y_true=ground_truth, area_weights=weights,
                                                    save_path=path, test_indices=TEST_INDICES)
 
         # ---------- Latitude-integrated mean error in SST ----------
@@ -147,9 +139,9 @@ if __name__ == "__main__":
     # ---------- Area-weighted evaluations: SUMMARY FOR ALL SENSOR LOCS ----------
     mean_test_recons, std_test_recons = mean_and_std_locations(test_recons_dict)
 
-    plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=ground_truth, area_weights=graph_weights,
+    plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=ground_truth, area_weights=weights,
                                 save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
-    difference = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=ground_truth, area_weights=graph_weights,
+    difference = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=ground_truth, area_weights=weights,
                                                save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
     plot_latitude_integrated_mean_error(area=args.area, diff_dict=difference, lats=lats,
                                         save_path=results_path, diff_std_dict=std_test_recons)

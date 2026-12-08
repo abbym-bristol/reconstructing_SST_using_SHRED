@@ -328,40 +328,27 @@ def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour
 
 # ---------- evaluating_sst.py specific helper ----------
 
-def metric_weighting(area, arg_weighting, lats, longs, weights, y_true):
+def metric_weighting(arg_weighting, weights):
     """Configure weighting for metrics
 
     Optional to evaluate metrics using area-weighting. 
         - If desired, arg_weighted will be True
-        - But training may not have used weights, if not they won't be in meta data and will need to be configured
+        - reconstructing_sst.py always calculates area weights regardless of if used in the loss function,
+        these are passed in as weights
 
     Args:
-        area (str): area of ocean to use.
         arg_weighting (bool): Whether to use area-weighting for metrics.
-        lats (numpy array): array of latitudes, shape len(y_true).
-        longs (numpy array): array of longitudes, shape len(y_true).
-        weights (numpy array): Area weights used in training,
-                    either corresponding to the predicted full-field shape or NONE.
-        y_true (numpy_array): ground truth data.
+        weights (numpy array): Area weights corresponding to the full-field shape.
     
     Returns:
-        metrics_weights (numpy array): metric weights either using areas or all ones
+        metrics_weights (numpy array): metric weights either using area-weights or all ones.
     """
-    if weights is not None and arg_weighting:
-        # Case where area-weighting wasn't used for training AND we want to do area-weighted metrics
+    if arg_weighting:
+        # Case where we want to do area-weighted metrics
         metric_weights = weights
-    elif weights is not None and not arg_weighting:
-        # Case where area-weighting was used for training AND we don't want to do area-weighted metrics
-        metric_weights = np.ones(y_true.shape[-1])
-    elif weights is None and arg_weighting:
-        # Case where area-weighting wasn't used for training AND we want to do area-weighted metrics
-        resolution = infer_resolution(lats)
-        grid = LatLongGrid(area, resolution)
-        metric_weights = grid.get_area_weights(lats, longs)
     else:
-        # weights is None and not arg_weighting:
-        # Case where area-weighting wasn't used for training AND we don't want to do weighted metrics
-        metric_weights = np.ones(y_true.shape[-1])
+        # Case where we don't want to do area-weighted metrics
+        metric_weights = np.ones(len(weights))
 
     return metric_weights
 
