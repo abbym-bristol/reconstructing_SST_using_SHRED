@@ -46,7 +46,6 @@ random.seed(42)
 torch.manual_seed(42)
 
 VALID_MODELS = {"SHRED-LSTM", "SHRED-GRU", "SDN", "POD", "RBFI"}
-NUM_SENSOR_LOCS = 10
 
 # Define a custom argument type for a list of strings
 def list_of_strings(arg):
@@ -73,6 +72,7 @@ if __name__ == "__main__":
     parser.add_argument("-l", "--lags", help="Lags (sequence length in weeks)", default=52, type=int)
     parser.add_argument("-r", "--area", help="Area of ocean to use", default="NA", choices=["world", "NA", "GS"])
     parser.add_argument("-p", "--sensor_placement", help="Type of sensor placement to use; choices are random or QR", choices=["random", "QR"], default="random")
+    parser.add_argument("-n", "--num_sensor_locs", help="Number of sensor locations to run experiment over", default=10)
     
 
     args = parser.parse_args()
@@ -84,8 +84,8 @@ if __name__ == "__main__":
     # Load data once for all sensor locs
     data, lats, longs, dates = load_dataset(args.area, args.dataset)
 
-    for i in range(NUM_SENSOR_LOCS):
-        print(f"Training models for location {i}/{NUM_SENSOR_LOCS}")
+    for i in range(args.num_sensor_locs):
+        print(f"Training models for location {i}/{args.num_sensor_locs}")
         # ---------- Shared set up (identical for every model) ----------
         # Make directory
         directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}/loc_{i}"
