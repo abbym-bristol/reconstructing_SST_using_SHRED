@@ -92,10 +92,11 @@ if __name__ == "__main__":
 
     # Save weights metadata
     weights_metadata = {
-        "weights": weights,
-        "trained using area weighted loss": args.weighted
+        "trained using area weighted loss": args.weighted,
+        "weights": weights
     }
     exp_directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}"
+    os.makedirs(exp_directory, exist_ok=True)
     print("\tSaving metadata under: ", exp_directory)
     with open(f"{exp_directory}/metadata.json", 'w', encoding='utf-8') as f:
         json.dump(weights_metadata, f, cls=JsonEncoder)
