@@ -46,7 +46,6 @@ random.seed(42)
 torch.manual_seed(42)
 
 VALID_MODELS = {"SHRED-LSTM", "SHRED-GRU", "SDN", "POD", "RBFI"}
-NUM_SENSOR_LOCS = 10
 
 # Define a custom argument type for a list of strings
 def list_of_strings(arg):
@@ -73,6 +72,7 @@ if __name__ == "__main__":
     parser.add_argument("-l", "--lags", help="Lags (sequence length in weeks)", default=52, type=int)
     parser.add_argument("-r", "--area", help="Area of ocean to use", default="NA", choices=["world", "NA", "GS"])
     parser.add_argument("-p", "--sensor_placement", help="Type of sensor placement to use; choices are random or QR", choices=["random", "QR"], default="random")
+    parser.add_argument("-n", "--num_sensor_locs", help="Number of sensor locations to run experiment over", default=10, type=int)
     
 
     args = parser.parse_args()
@@ -84,12 +84,29 @@ if __name__ == "__main__":
     # Load data once for all sensor locs
     data, lats, longs, dates = load_dataset(args.area, args.dataset)
 
-    for i in range(NUM_SENSOR_LOCS):
-        print(f"Training models for location {i}/{NUM_SENSOR_LOCS}")
+    # Formulate weights for experiment (specific to dataset used)
+    resolution = infer_resolution(lats)
+    grid = LatLongGrid(args.area, resolution)
+    weights = grid.get_area_weights(lats, longs)
+    # NOTE: not mean-1 normalised so weighted losses will be on a different scale to the unweighted ones
+
+    # Save weights metadata
+    weights_metadata = {
+        "trained using area weighted loss": args.weighted,
+        "weights": weights
+    }
+    exp_directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}"
+    os.makedirs(exp_directory, exist_ok=True)
+    print("\tSaving metadata under: ", exp_directory)
+    with open(f"{exp_directory}/metadata.json", 'w', encoding='utf-8') as f:
+        json.dump(weights_metadata, f, cls=JsonEncoder)
+
+    for i in range(args.num_sensor_locs):
+        print(f"Training models for location {i}/{args.num_sensor_locs}")
         # ---------- Shared set up (identical for every model) ----------
         # Make directory
-        directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}/loc_{i}"
-        os.makedirs(directory, exist_ok=True)
+        loc_directory = f"{exp_directory}/loc_{i}"
+        os.makedirs(loc_directory, exist_ok=True)
 
         # Preprocess data
         pp_data, dates_dict, norm_model, sensor_locations, sensor_coords, U, bulk_mean = preprocess_data(
@@ -102,36 +119,32 @@ if __name__ == "__main__":
     
         # Ground truth is computed and saved once, so it cannot differ between models
         test_ground_truth = norm_model.inverse_transform(windows["test"]["truth"])
-        np.save(f"{directory}/truth", test_ground_truth)
+        np.save(f"{loc_directory}/truth", test_ground_truth)
 
-        if args.weighted:
-            print("\tLoss function will be area weighted")
-            resolution = infer_resolution(lats)
-            grid = LatLongGrid(args.area, resolution)
-            weights = grid.get_area_weights(lats, longs)
-            # NOTE: not mean-1 normalised so weighted losses will be on a different scale to the unweighted ones
-        else:
-            weights = None
-    
         metadata = {
             "sensor_locations": list(sensor_locations),
             "sensor_coords": list(sensor_coords),
             "dates": dates_dict,
-            "test_lag_dates": windows["test"]["dates"],
-            "weights": weights
+            "test_lag_dates": windows["test"]["dates"]
         }
-        print("\tSaving metadata under: ", directory)
+        print("\tSaving metadata under: ", loc_directory)
         if bulk_mean is not None:
             metadata["bulk_mean"] = bulk_mean
-        with open(f"{directory}/metadata.json", 'w', encoding='utf-8') as f:
+        with open(f"{loc_directory}/metadata.json", 'w', encoding='utf-8') as f:
             json.dump(metadata, f, cls=JsonEncoder)
     
         num_points = len(lats)
+        # Set weights for training (None if area-weighting not desired)
+        if args.weighted:
+            print("\tLoss function (SHRED and SDN) will be area weighted")
+        else:
+            print("\tLoss function (SHRED and SDN) will NOT be area weighted")
+            weights = None
 
         # ---------- Model reconstructions ----------
         for model_type in args.models:
             # Storage
-            model_directory = os.path.join(directory, model_type)
+            model_directory = os.path.join(loc_directory, model_type)
             print("Training...")
             
             os.makedirs(model_directory, exist_ok=True)
