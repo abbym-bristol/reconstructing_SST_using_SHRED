@@ -122,7 +122,8 @@ if __name__ == "__main__":
     for path in loc_paths:
         test_recons = {}
         for model_type, recons in test_recons_dict.items():
-            test_recons[model_type] = recons[path.split("/")[-1]]
+            loc_name = os.path.basename(os.path.normpath(path))
+            test_recons[model_type] = recons[loc_name]
         # Area-weighted evaluation -> has to use area weighting regardless of whether the model was trained using weighting
         # ---------- Area-weighted mean SST over time ----------
         plot_area_weighted_mean_SST(y_pred=test_recons, y_true=ground_truth, area_weights=weights,
