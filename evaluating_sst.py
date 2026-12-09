@@ -10,10 +10,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 # Local imports
-from helper_functions.area_weighting import (
-    LatLongGrid,
-    infer_resolution,
-)
 from helper_functions.evaluation import (
     evaluate_metrics,
     mean_and_std_locations,
@@ -22,7 +18,6 @@ from helper_functions.evaluation import (
     plot_area_weighted_mean_SST,
     plot_latitude_integrated_mean_error,
 )
-from helper_functions.preprocess_data import load_dataset
 from helper_functions.saving import unpack_metadata
 from reconstructing_sst import list_of_strings
 
