@@ -91,15 +91,17 @@ if __name__ == "__main__":
     # NOTE: not mean-1 normalised so weighted losses will be on a different scale to the unweighted ones
 
     # Save weights metadata
-    weights_metadata = {
+    exp_metadata = {
         "trained using area weighted loss": args.weighted,
-        "weights": weights
+        "weights": weights,
+        "lats": lats,
+        "longs": longs
     }
     exp_directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}"
     os.makedirs(exp_directory, exist_ok=True)
     print("\tSaving metadata under: ", exp_directory)
     with open(f"{exp_directory}/metadata.json", 'w', encoding='utf-8') as f:
-        json.dump(weights_metadata, f, cls=JsonEncoder)
+        json.dump(exp_metadata, f, cls=JsonEncoder)
 
     for i in range(args.num_sensor_locs):
         print(f"Training models for location {i}/{args.num_sensor_locs}")
