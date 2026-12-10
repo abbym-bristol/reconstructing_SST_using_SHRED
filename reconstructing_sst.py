@@ -101,11 +101,11 @@ if __name__ == "__main__":
     U = svd_basis(train_data)  # Get POD basis from unnormalised training data, not restricted to set number of modes
 
     # Get indexes for windows of data once, so it cannot differ between models and sensor locations
-    window_idx = {split: get_window_indexes(data=pp_data, dates=dates_dict, lags=args.lags)
+    window_idx = {split: get_window_indexes(data_split=pp_data[split], dates=dates_dict[split], lags=args.lags)
                    for split in ("train", "val", "test")}
 
     # Ground truth is computed and saved once, so it cannot differ between models and sensor locations
-    ground_truth = {split: pp_data["split"][window_idx["split"]["end_idxs"]]
+    ground_truth = {split: pp_data[split][window_idx[split]["end_idxs"]]
                     for split in ("train", "val", "test")}
     test_ground_truth_inv = norm_model.inverse_transform(ground_truth["test"])
     print("\tSaving test set ground truth under: ", exp_directory)
@@ -138,7 +138,7 @@ if __name__ == "__main__":
 
         # One set of windows for every split; every model takes a view of these
         windows = {split: build_sensor_windows(data_split=pp_data[split], lags=args.lags, sensor_locations=sensor_locs,
-                                               end_idxs=window_idx[split], ground_truth=ground_truth[split])
+                                               end_idxs=window_idx[split]["end_idxs"], truth=ground_truth[split])
                                                for split in ("train", "val", "test")}
     
         loc_metadata = {
