@@ -91,6 +91,7 @@ if __name__ == "__main__":
 
     # Load data once for all sensor locs
     data, lats, longs, dates = load_dataset(args.area, args.dataset)
+    num_points = len(lats)
 
     # Formulate weights for experiment (specific to dataset used)
     resolution = infer_resolution(lats)
@@ -152,8 +153,7 @@ if __name__ == "__main__":
             loc_metadata["bulk_mean"] = bulk_mean
         with open(f"{loc_directory}/metadata.json", 'w', encoding='utf-8') as f:
             json.dump(loc_metadata, f, cls=JsonEncoder)
-    
-        num_points = len(lats)
+        
         # Set weights for training (None if area-weighting not desired)
         if args.weighted:
             print("\tLoss function (SHRED and SDN) will be area weighted")
@@ -169,7 +169,7 @@ if __name__ == "__main__":
             
             os.makedirs(model_directory, exist_ok=True)
 
-            # Build sequences
+            # Train model and produce reconstructions
             if model_type in ["SHRED-LSTM", "SHRED-GRU", "SDN"]:
                 recons_norm = shred_sdn_reconstructions(windows, hidden_dim=args.hidden_dim, model_type=model_type,
                                                         num_sensors=args.num_sensors, num_points=num_points, weights=weights)
