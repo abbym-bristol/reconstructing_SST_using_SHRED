@@ -1,5 +1,7 @@
 """reconstructing_sst.py
 
+usage: python reconstructing_sst.py [-h] [-a] [-w] [-f FILEPATH] [-d HIDDEN_DIM] [-l LAGS] [-r {world,NA,GS}] [-p {random,QR}] [-n NUM_SENSOR_LOCS] version {OFAM3,NOAA} models num_sensors
+
 Datasets:
 
 NOAA: 
