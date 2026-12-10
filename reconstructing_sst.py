@@ -125,7 +125,6 @@ if __name__ == "__main__":
         json.dump(exp_metadata, f, cls=JsonEncoder)
 
 
-
     for i in range(args.num_sensor_locs):
         print(f"Training models for location {i}/{args.num_sensor_locs}")
         # ---------- Shared set up (identical for every location) ----------
@@ -186,7 +185,7 @@ if __name__ == "__main__":
             print("\tSaving results under: ", model_directory)
             np.save(f"{model_directory}/recons", test_recons)
 
-            rel_err = np.linalg.norm(test_recons - test_ground_truth) / np.linalg.norm(test_ground_truth)
+            rel_err = np.linalg.norm(test_recons - ground_truth["test"]) / np.linalg.norm(ground_truth["test"])
             print(f"{model_type} test relative reconstruction error: {rel_err:.4f}")
 
 """

@@ -112,7 +112,7 @@ if __name__ == "__main__":
         # TODO - is there a way to store this as metadata?
 
         if args.dataset == "NOAA":
-            test_indices = {"values": np.arange(num_timesteps), "label": "Test index"}
+            test_indices = {"values": np.arange(num_timesteps), "label": "Week index"}
         elif args.dataset == "OFAM3":
             test_indices = {"values": test_dates, "label": "Week date"}
         # else not needed, because of args restriction
