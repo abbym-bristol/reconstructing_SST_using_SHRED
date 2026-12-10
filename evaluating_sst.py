@@ -1,4 +1,9 @@
-"""evaluating_sst.py"""
+"""evaluating_sst.py
+
+Usage: python evaluating_sst.py [-h] [-w] [-f FILEPATH] [-l LAGS] [-r {world,NA,GS}] [-p {random,QR}] version {OFAM3,NOAA} models num_sensors
+
+Note: bold variables are the same for all locations and models
+"""
 # Standard imports
 import argparse
 import os
@@ -10,10 +15,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 # Local imports
-from helper_functions.area_weighting import (
-    LatLongGrid,
-    infer_resolution,
-)
 from helper_functions.evaluation import (
     evaluate_metrics,
     mean_and_std_locations,
@@ -22,7 +23,6 @@ from helper_functions.evaluation import (
     plot_area_weighted_mean_SST,
     plot_latitude_integrated_mean_error,
 )
-from helper_functions.preprocess_data import load_dataset
 from helper_functions.saving import unpack_metadata
 from reconstructing_sst import list_of_strings
 
@@ -60,17 +60,25 @@ if __name__ == "__main__":
     if unknown:
         parser.error(f"Unknown model(s): {', '.join(sorted(unknown))}. Choose from {sorted(VALID_MODELS)}")
 
-    # ---------- Load reconstructions ----------
-    _, lats, longs, _ = load_dataset(args.area, args.dataset)
-
+    # ---------- Set up ----------
     exp_path = f"{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}"
     print(f"EXPERIMENT: {exp_path}")
     results_path = os.path.join(args.filepath, exp_path)
-    print(results_path)
 
-    # Extract weights (regardless if they will be used)
+    # Extract weights (regardless if they will be used) and latitude coordinates across the full-field reconstruction
     exp_metadata = unpack_metadata(results_path+"/metadata.json")
-    weights = exp_metadata["weights"]
+    WEIGHTS = exp_metadata["weights"]
+    LATS = exp_metadata["lats"]
+    test_dates = exp_metadata["test_lag_dates"]
+    # Set test indicies - x-axis for plots
+    if args.dataset == "NOAA":
+        TEST_INDICES = {"values": np.arange(len(test_dates)), "label": "Week index"}
+    elif args.dataset == "OFAM3":
+        TEST_INDICES = {"values": test_dates, "label": "Week date"}
+    # else not needed, because of args restriction
+
+    # Load ground truth
+    GROUND_TRUTH = np.load(results_path+"/truth.npy")
 
     # Get paths for reconstructions produced for each variation in sensor locations
     loc_paths = [f for f in sorted(glob(os.path.join(results_path, "*/")))]
@@ -84,24 +92,13 @@ if __name__ == "__main__":
         mse = []
         loc_recons = {}
         for path in loc_paths:
-            ground_truth = np.load(path+"/truth.npy")
-            metadata = unpack_metadata(path+"/metadata.json")
-            sensor_locs = metadata["sensor_locations"]
-            sensor_coords = metadata["sensor_coords"]
-            test_dates = metadata["test_lag_dates"]
             test_recons = np.load(f"{path}/{model_type}/recons.npy")
             loc_recons[os.path.basename(os.path.normpath(path))] = test_recons
 
-            if args.dataset == "NOAA":
-                TEST_INDICES = {"values": np.arange(len(test_recons)), "label": "Test index"}
-            elif args.dataset == "OFAM3":
-                TEST_INDICES = {"values": test_dates, "label": "Week date"}
-            # else not needed, because of args restriction
-
             # ---------- Metrics ----------
-            metric_weights = metric_weighting(arg_weighting=args.weighted, weights=weights)
+            metric_weights = metric_weighting(arg_weighting=args.weighted, weights=WEIGHTS)
             
-            metrics = evaluate_metrics(y_true=ground_truth, y_pred=test_recons, weights=metric_weights, print_results=False)
+            metrics = evaluate_metrics(y_true=GROUND_TRUTH, y_pred=test_recons, weights=metric_weights, print_results=False)
             r2.append(metrics["R2"])
             mse.append(metrics["MSE"])
             mae.append(metrics["MAE"])
@@ -120,29 +117,33 @@ if __name__ == "__main__":
 
     # ---------- Area-weighted evaluations: FOR EACH SENSOR LOC ----------
     for path in loc_paths:
+        # Sort test reconstructions into dicts
         test_recons = {}
         for model_type, recons in test_recons_dict.items():
             loc_name = os.path.basename(os.path.normpath(path))
             test_recons[model_type] = recons[loc_name]
-        # Area-weighted evaluation -> has to use area weighting regardless of whether the model was trained using weighting
-        # ---------- Area-weighted mean SST over time ----------
-        plot_area_weighted_mean_SST(y_pred=test_recons, y_true=ground_truth, area_weights=weights,
+
+        # Area-weighted mean SST over time
+        plot_area_weighted_mean_SST(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
                                     save_path=path, test_indices=TEST_INDICES)
 
-        # ---------- Area-weighted mean error in SST over time ----------
-        difference = plot_area_weighted_mean_error(y_pred=test_recons, y_true=ground_truth, area_weights=weights,
+        # Area-weighted mean error in SST over time
+        error = plot_area_weighted_mean_error(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
                                                    save_path=path, test_indices=TEST_INDICES)
 
-        # ---------- Latitude-integrated mean error in SST ----------
-        plot_latitude_integrated_mean_error(area=args.area, diff_dict=difference, lats=lats, save_path=path)
+        # Latitude-integrated mean error in SST
+        plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS, save_path=path)
 
 
     # ---------- Area-weighted evaluations: SUMMARY FOR ALL SENSOR LOCS ----------
     mean_test_recons, std_test_recons = mean_and_std_locations(test_recons_dict)
 
-    plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=ground_truth, area_weights=weights,
+    # Area-weighted mean SST over time
+    plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
                                 save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
-    difference = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=ground_truth, area_weights=weights,
+    # Area-weighted mean error in SST over time
+    error = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
                                                save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
-    plot_latitude_integrated_mean_error(area=args.area, diff_dict=difference, lats=lats,
+    # Latitude-integrated mean error in SST
+    plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS,
                                         save_path=results_path, diff_std_dict=std_test_recons)

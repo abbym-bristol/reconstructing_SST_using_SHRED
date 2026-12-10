@@ -1,5 +1,7 @@
 """reconstructing_sst.py
 
+usage: python reconstructing_sst.py [-h] [-a] [-w] [-f FILEPATH] [-d HIDDEN_DIM] [-l LAGS] [-r {world,NA,GS}] [-p {random,QR}] [-n NUM_SENSOR_LOCS] version {OFAM3,NOAA} models num_sensors
+
 Datasets:
 
 NOAA: 
@@ -28,9 +30,11 @@ import torch
 
 # Local imports
 from helper_functions.area_weighting import LatLongGrid, infer_resolution
+from helper_functions.pod import svd_basis
 from helper_functions.preprocess_data import (
     load_dataset,
-    preprocess_data,
+    place_sensors,
+    split_normalise,
 )
 from helper_functions.reconstructions import (
     pod_reconstructions,
@@ -39,7 +43,7 @@ from helper_functions.reconstructions import (
     shred_sdn_reconstructions,
 )
 from helper_functions.saving import JsonEncoder
-from helper_functions.windows import build_windows
+from helper_functions.windows import build_sensor_windows, get_window_indexes
 
 np.random.seed(42)
 random.seed(42)
@@ -81,8 +85,13 @@ if __name__ == "__main__":
     if unknown:
         parser.error(f"Unknown model(s): {', '.join(sorted(unknown))}. Choose from {sorted(VALID_MODELS)}")
 
+    # ---------- Shared set up (identical for every model) ----------
+    exp_directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}"
+    os.makedirs(exp_directory, exist_ok=True)
+
     # Load data once for all sensor locs
     data, lats, longs, dates = load_dataset(args.area, args.dataset)
+    num_points = len(lats)
 
     # Formulate weights for experiment (specific to dataset used)
     resolution = infer_resolution(lats)
@@ -90,50 +99,61 @@ if __name__ == "__main__":
     weights = grid.get_area_weights(lats, longs)
     # NOTE: not mean-1 normalised so weighted losses will be on a different scale to the unweighted ones
 
-    # Save weights metadata
-    weights_metadata = {
+    # Split and normalise data (and get POD basis)
+    pp_data, dates_dict, norm_model, bulk_mean, train_data = split_normalise(anomaly=args.anomaly, data=data, dates=dates)
+    U = svd_basis(train_data)  # Get POD basis from unnormalised training data, not restricted to set number of modes
+
+    # Get indexes for windows of data once, so it cannot differ between models and sensor locations
+    window_idx = {split: get_window_indexes(data_split=pp_data[split], dates=dates_dict[split], lags=args.lags)
+                   for split in ("train", "val", "test")}
+
+    # Ground truth is computed and saved once, so it cannot differ between models and sensor locations
+    ground_truth = {split: pp_data[split][window_idx[split]["end_idxs"]]
+                    for split in ("train", "val", "test")}
+    test_ground_truth_inv = norm_model.inverse_transform(ground_truth["test"])
+    print("\tSaving test set ground truth under: ", exp_directory)
+    np.save(f"{exp_directory}/truth", test_ground_truth_inv)
+
+    # Save metadata
+    exp_metadata = {
         "trained using area weighted loss": args.weighted,
-        "weights": weights
+        "weights": weights,
+        "lats": lats,
+        "longs": longs,
+        "dates": dates_dict,
+        "test_lag_dates": window_idx["test"]["end_dates"]
     }
-    exp_directory = f"{args.filepath}{args.dataset}/{args.area}/{args.sensor_placement}/{args.version}_n{args.num_sensors}_l{args.lags}"
-    os.makedirs(exp_directory, exist_ok=True)
     print("\tSaving metadata under: ", exp_directory)
     with open(f"{exp_directory}/metadata.json", 'w', encoding='utf-8') as f:
-        json.dump(weights_metadata, f, cls=JsonEncoder)
+        json.dump(exp_metadata, f, cls=JsonEncoder)
+
 
     for i in range(args.num_sensor_locs):
         print(f"Training models for location {i}/{args.num_sensor_locs}")
-        # ---------- Shared set up (identical for every model) ----------
+        # ---------- Shared set up (identical for every location) ----------
         # Make directory
         loc_directory = f"{exp_directory}/loc_{i}"
         os.makedirs(loc_directory, exist_ok=True)
 
-        # Preprocess data
-        pp_data, dates_dict, norm_model, sensor_locations, sensor_coords, U, bulk_mean = preprocess_data(
-            anomaly=args.anomaly, data=data, dates=dates, lats=lats, longs=longs,
-            num_sensors=args.num_sensors, sensor_placement=args.sensor_placement)
+        # Get sensor locations + coordinates
+        sensor_locs, sensor_coords = place_sensors(data=data, lats=lats, longs=longs, num_sensors=args.num_sensors,
+                                                   sensor_placement=args.sensor_placement, train_data=train_data)
 
         # One set of windows for every split; every model takes a view of these
-        windows = {split: build_windows(pp_data[split], dates_dict[split], sensor_locations, args.lags)
-                for split in ("train", "val", "test")}
+        windows = {split: build_sensor_windows(data_split=pp_data[split], lags=args.lags, sensor_locations=sensor_locs,
+                                               end_idxs=window_idx[split]["end_idxs"], truth=ground_truth[split])
+                                               for split in ("train", "val", "test")}
     
-        # Ground truth is computed and saved once, so it cannot differ between models
-        test_ground_truth = norm_model.inverse_transform(windows["test"]["truth"])
-        np.save(f"{loc_directory}/truth", test_ground_truth)
-
-        metadata = {
-            "sensor_locations": list(sensor_locations),
-            "sensor_coords": list(sensor_coords),
-            "dates": dates_dict,
-            "test_lag_dates": windows["test"]["dates"]
+        loc_metadata = {
+            "sensor_locations": list(sensor_locs),
+            "sensor_coords": list(sensor_coords)
         }
         print("\tSaving metadata under: ", loc_directory)
         if bulk_mean is not None:
-            metadata["bulk_mean"] = bulk_mean
+            loc_metadata["bulk_mean"] = bulk_mean
         with open(f"{loc_directory}/metadata.json", 'w', encoding='utf-8') as f:
-            json.dump(metadata, f, cls=JsonEncoder)
-    
-        num_points = len(lats)
+            json.dump(loc_metadata, f, cls=JsonEncoder)
+        
         # Set weights for training (None if area-weighting not desired)
         if args.weighted:
             print("\tLoss function (SHRED and SDN) will be area weighted")
@@ -149,15 +169,15 @@ if __name__ == "__main__":
             
             os.makedirs(model_directory, exist_ok=True)
 
-            # Build sequences
+            # Train model and produce reconstructions
             if model_type in ["SHRED-LSTM", "SHRED-GRU", "SDN"]:
                 recons_norm = shred_sdn_reconstructions(windows, hidden_dim=args.hidden_dim, model_type=model_type,
                                                         num_sensors=args.num_sensors, num_points=num_points, weights=weights)
             elif model_type == "POD":
                 best_r, val_errors = select_num_modes(val_windows=windows["val"], num_sensors=args.num_sensors, pod_basis=U,
-                                                      sensor_locations=sensor_locations, sensor_placement=args.sensor_placement)
+                                                      sensor_locations=sensor_locs, sensor_placement=args.sensor_placement)
                 recons_norm = pod_reconstructions(windows=windows["test"], num_modes=best_r, num_sensors=args.num_sensors, 
-                                                  pod_basis=U, sensor_locations=sensor_locations, sensor_placement=args.sensor_placement)
+                                                  pod_basis=U, sensor_locations=sensor_locs, sensor_placement=args.sensor_placement)
             elif model_type == "RBFI":
                 recons_norm = rbfi_reconstructions(windows["test"], lats=lats, longs=longs, sensor_coords=sensor_coords)
             else:
@@ -167,7 +187,7 @@ if __name__ == "__main__":
             print("\tSaving results under: ", model_directory)
             np.save(f"{model_directory}/recons", test_recons)
 
-            rel_err = np.linalg.norm(test_recons - test_ground_truth) / np.linalg.norm(test_ground_truth)
+            rel_err = np.linalg.norm(test_recons - ground_truth["test"]) / np.linalg.norm(ground_truth["test"])
             print(f"{model_type} test relative reconstruction error: {rel_err:.4f}")
 
 """
