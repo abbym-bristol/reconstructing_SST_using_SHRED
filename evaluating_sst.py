@@ -123,24 +123,32 @@ if __name__ == "__main__":
             loc_name = os.path.basename(os.path.normpath(path))
             test_recons[model_type] = recons[loc_name]
 
+        # Get ground truth for location
+        ground_truth = np.load(path+"/truth.npy")
+
         # ---------- Area-weighted mean SST over time ----------
         plot_area_weighted_mean_SST(y_pred=test_recons, y_true=ground_truth, area_weights=weights,
                                     save_path=path, test_indices=test_indices)
 
         # ---------- Area-weighted mean error in SST over time ----------
-        difference = plot_area_weighted_mean_error(y_pred=test_recons, y_true=ground_truth, area_weights=weights,
+        error = plot_area_weighted_mean_error(y_pred=test_recons, y_true=ground_truth, area_weights=weights,
                                                    save_path=path, test_indices=test_indices)
 
         # ---------- Latitude-integrated mean error in SST ----------
-        plot_latitude_integrated_mean_error(area=args.area, diff_dict=difference, lats=lats, save_path=path)
+        plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=lats, save_path=path)
 
 
     # ---------- Area-weighted evaluations: SUMMARY FOR ALL SENSOR LOCS ----------
     mean_test_recons, std_test_recons = mean_and_std_locations(test_recons_dict)
+    # BUG - Assuming ground truth is the same for all locations..... is it?
+    # if it is (which it should be) then why are we saving a seperate truth for each loc, just save one for all
+    # consequence of reconstructing_sst.py set up where remake windows for each loc seperately, even though slicing isn't impacted
+
+    # ALSO ASSUMING TEST INDICES ARE THE SAME......
 
     plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=ground_truth, area_weights=weights,
                                 save_path=results_path, test_indices=test_indices, y_pred_std=std_test_recons)
-    difference = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=ground_truth, area_weights=weights,
+    error = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=ground_truth, area_weights=weights,
                                                save_path=results_path, test_indices=test_indices, y_pred_std=std_test_recons)
-    plot_latitude_integrated_mean_error(area=args.area, diff_dict=difference, lats=lats,
+    plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=lats,
                                         save_path=results_path, diff_std_dict=std_test_recons)
