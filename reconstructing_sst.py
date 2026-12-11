@@ -45,11 +45,13 @@ from helper_functions.reconstructions import (
 from helper_functions.saving import JsonEncoder
 from helper_functions.windows import build_sensor_windows, get_window_indexes
 
+# Seeds for set up -> sensor locations should be uniform across changing seeds
 np.random.seed(42)
 random.seed(42)
 torch.manual_seed(42)
 
 VALID_MODELS = {"SHRED-LSTM", "SHRED-GRU", "SDN", "POD", "RBFI"}
+SEEDS = [1001, 1002, 1003, 1004, 1006, 2200, 2222, 3345, 23, 42]
 
 # Define a custom argument type for a list of strings
 def list_of_strings(arg):
@@ -76,8 +78,7 @@ if __name__ == "__main__":
     parser.add_argument("-l", "--lags", help="Lags (sequence length in weeks)", default=52, type=int)
     parser.add_argument("-r", "--area", help="Area of ocean to use", default="NA", choices=["world", "NA", "GS"])
     parser.add_argument("-p", "--sensor_placement", help="Type of sensor placement to use; choices are random or QR", choices=["random", "QR"], default="random")
-    parser.add_argument("-n", "--num_sensor_locs", help="Number of sensor locations to run experiment over", default=10, type=int)
-    
+    parser.add_argument("-s", "--seeds", nargs="+", type=int, default=SEEDS, help="List of seeds to run; if a single seed is given, it's used for all runs")
 
     args = parser.parse_args()
 
@@ -114,6 +115,15 @@ if __name__ == "__main__":
     print("\tSaving test set ground truth under: ", exp_directory)
     np.save(f"{exp_directory}/truth", test_ground_truth_inv)
 
+     # Get sensor locations + coordinates
+    sensor_locs, sensor_coords = place_sensors(data=data, lats=lats, longs=longs, num_sensors=args.num_sensors,
+                                                sensor_placement=args.sensor_placement, train_data=train_data)
+
+    # One set of windows for every split; every model takes a view of these
+    windows = {split: build_sensor_windows(data_split=pp_data[split], lags=args.lags, sensor_locations=sensor_locs,
+                                            end_idxs=window_idx[split]["end_idxs"], truth=ground_truth[split])
+                                            for split in ("train", "val", "test")}
+
     # Save metadata
     exp_metadata = {
         "trained using area weighted loss": args.weighted,
@@ -121,38 +131,28 @@ if __name__ == "__main__":
         "lats": lats,
         "longs": longs,
         "dates": dates_dict,
-        "test_lag_dates": window_idx["test"]["end_dates"]
+        "test_lag_dates": window_idx["test"]["end_dates"],
+        "sensor_locations": list(sensor_locs),
+        "sensor_coords": list(sensor_coords)
     }
     print("\tSaving metadata under: ", exp_directory)
+    if bulk_mean is not None:
+        exp_metadata["bulk_mean"] = bulk_mean
     with open(f"{exp_directory}/metadata.json", 'w', encoding='utf-8') as f:
         json.dump(exp_metadata, f, cls=JsonEncoder)
 
 
-    for i in range(args.num_sensor_locs):
-        print(f"Training models for location {i}/{args.num_sensor_locs}")
-        # ---------- Shared set up (identical for every location) ----------
+    for i, seed in enumerate(args.seeds):
+        print(f"Training models for seed {seed}: {i}/{args.num_sensor_locs}")
+        # ---------- Seed specific set up ----------
+        # Set seeds
+        np.random.seed(seed)
+        random.seed(seed)
+        torch.manual_seed(seed)
+
         # Make directory
-        loc_directory = f"{exp_directory}/loc_{i}"
+        loc_directory = f"{exp_directory}/seed_{seed}"
         os.makedirs(loc_directory, exist_ok=True)
-
-        # Get sensor locations + coordinates
-        sensor_locs, sensor_coords = place_sensors(data=data, lats=lats, longs=longs, num_sensors=args.num_sensors,
-                                                   sensor_placement=args.sensor_placement, train_data=train_data)
-
-        # One set of windows for every split; every model takes a view of these
-        windows = {split: build_sensor_windows(data_split=pp_data[split], lags=args.lags, sensor_locations=sensor_locs,
-                                               end_idxs=window_idx[split]["end_idxs"], truth=ground_truth[split])
-                                               for split in ("train", "val", "test")}
-    
-        loc_metadata = {
-            "sensor_locations": list(sensor_locs),
-            "sensor_coords": list(sensor_coords)
-        }
-        print("\tSaving metadata under: ", loc_directory)
-        if bulk_mean is not None:
-            loc_metadata["bulk_mean"] = bulk_mean
-        with open(f"{loc_directory}/metadata.json", 'w', encoding='utf-8') as f:
-            json.dump(loc_metadata, f, cls=JsonEncoder)
         
         # Set weights for training (None if area-weighting not desired)
         if args.weighted:
