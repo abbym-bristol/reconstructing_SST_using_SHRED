@@ -70,28 +70,28 @@ if __name__ == "__main__":
 
     # Get paths for reconstructions produced for each variation in sensor locations
     seed_paths = [f for f in sorted(glob(os.path.join(results_path, "*/")))]
+    seeds = [os.path.basename(os.path.normpath(path)) for path in seed_paths]
 
     model_seed_var = {}
     model_seed_relative_errors = {}
-    for path in seed_paths:
+    for i, path in enumerate(seed_paths):
         # ---------- Variance + relative error ----------
-        seed = os.path.basename(os.path.normpath(path))
-        model_seed_var[seed] = {}  #  per‑seed within‑seed variance
-        model_seed_relative_errors[seed] = {}
+        model_seed_var[seeds[i]] = {}  #  per‑seed within‑seed variance
+        model_seed_relative_errors[seeds[i]] = {}
         metric_weights = metric_weighting(arg_weighting=args.weighted, weights=WEIGHTS)
 
-        print(f"Vairance calculation for experiment with seed={seed}: {path}")
+        print(f"Variance calculation for experiment with seed={seeds[i]}: {path}")
 
         for model_type in args.models:
             print(f"MODEL: {model_type}")
             test_recons = np.load(f"{path}/{model_type}/recons.npy")
             metrics = evaluate_metrics(y_true=GROUND_TRUTH, y_pred=test_recons, weights=metric_weights, print_results=False)
 
-            model_seed_var[seed][model_type] = metrics["variance"]
+            model_seed_var[seeds[i]][model_type] = metrics["variance"]
             print(f"{model_type} test variance: {metrics["variance"]:.4f}")
 
-            rel_err = np.linalg.norm(test_recons[model_type] - GROUND_TRUTH) / np.linalg.norm(GROUND_TRUTH)
-            model_seed_relative_errors[seed][model_type] = rel_err
+            rel_err = np.linalg.norm(test_recons - GROUND_TRUTH) / np.linalg.norm(GROUND_TRUTH)
+            model_seed_relative_errors[seeds[i]][model_type] = rel_err
             print(f"{model_type} test relative reconstruction error: {rel_err:.4f}")
 
     # ---------- Seed‑level robustness analysis ----------
@@ -100,7 +100,7 @@ if __name__ == "__main__":
 
     for model_type in args.models:
         # Collect relative errors across seeds
-        seed_errors = [model_seed_relative_errors[seed][model_type] for seed in args.seeds]
+        seed_errors = [model_seed_relative_errors[s][model_type] for s in seeds]
         # If only one seed, variance is 0 (but we have multiple seeds)
         if len(seed_errors) > 1:
             model_seed_variance_across_seeds[model_type] = np.var(seed_errors)
