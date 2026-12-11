@@ -72,13 +72,15 @@ def weighted_r2(y_true, y_pred, weights):
         See evaluate_metrics
 
     Returns:
-        (float): mean R2 value across all weeks in y_pred
+        np.mean(r2_by_week) (float): mean R2 value across all weeks in y_pred
+        np.mean(var_by_week) (float): mean variance across all weeks in y_pred
     """
     _, mse_by_week = weighted_mse(y_true, y_pred, weights)
     y_bar = np.sum(weights * y_true, axis=1) / np.sum(weights)
     var_by_week = np.sum((y_true - y_bar[:, None])**2 * weights, axis = 1) / np.sum(weights)
     r2_by_week = 1 - mse_by_week/var_by_week
-    return np.mean(r2_by_week)  # mean at the end to treat every week equally
+
+    return np.mean(r2_by_week), np.mean(var_by_week)  # mean at the end to treat every week equally
 
 
 def evaluate_metrics(y_true, y_pred, weights, print_results=True):
@@ -97,10 +99,12 @@ def evaluate_metrics(y_true, y_pred, weights, print_results=True):
     label = "unweighted" if np.all(weights == 1) else "area-weighted"
 
     mse, _ = weighted_mse(y_true, y_pred, weights)
+    r2, var = weighted_r2(y_true, y_pred, weights)
     metrics = {
         "MAE": weighted_mae(y_true, y_pred, weights),
         "MSE": mse,
-        "R2": weighted_r2(y_true, y_pred, weights)
+        "R2": r2,
+        "variance": var
     }
 
     if print_results:

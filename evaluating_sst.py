@@ -7,7 +7,6 @@ Note: bold variables are the same for all locations and models
 # Standard imports
 import argparse
 import os
-import random
 from glob import glob
 
 # Third-party imports
@@ -15,23 +14,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 # Local imports
-from helper_functions.evaluation import (
-    evaluate_metrics,
-    mean_and_std_locations,
-    metric_weighting,
-    plot_area_weighted_mean_error,
-    plot_area_weighted_mean_SST,
-    plot_latitude_integrated_mean_error,
-)
+from helper_functions.evaluation import evaluate_metrics, metric_weighting
 from helper_functions.saving import unpack_metadata
 from reconstructing_sst import list_of_strings
 
-np.random.seed(42)
-random.seed(42)
-
 plt.rcParams.update({'font.size': 16})
 
-# Global variable
+# Global variables
 VALID_MODELS = {"SHRED-LSTM", "SHRED-GRU", "SDN", "POD", "RBFI"}
 
 
@@ -52,8 +41,7 @@ if __name__ == "__main__":
     parser.add_argument("-l", "--lags", help="Lags (sequence length in weeks)", default=52, type=int)
     parser.add_argument("-r", "--area", help="Area of ocean to use", default="NA", choices=["world", "NA", "GS"])
     parser.add_argument("-p", "--sensor_placement", help="Type of sensor placement to use; choices are random or QR", choices=["random", "QR"], default="random")
-    
-
+   
     args = parser.parse_args()
 
     unknown = set(args.models) - VALID_MODELS
@@ -81,69 +69,43 @@ if __name__ == "__main__":
     GROUND_TRUTH = np.load(results_path+"/truth.npy")
 
     # Get paths for reconstructions produced for each variation in sensor locations
-    loc_paths = [f for f in sorted(glob(os.path.join(results_path, "*/")))]
+    seed_paths = [f for f in sorted(glob(os.path.join(results_path, "*/")))]
 
-    metrics_dict = {}
-    test_recons_dict = {}
+    model_seed_var = {}
+    model_seed_relative_errors = {}
+    for path in seed_paths:
+        # ---------- Variance + relative error ----------
+        seed = os.path.basename(os.path.normpath(path))
+        model_seed_var[seed] = {}  #  per‑seed within‑seed variance
+        model_seed_relative_errors[seed] = {}
+        metric_weights = metric_weighting(arg_weighting=args.weighted, weights=WEIGHTS)
+
+        print(f"Vairance calculation for experiment with seed={seed}: {path}")
+
+        for model_type in args.models:
+            print(f"MODEL: {model_type}")
+            test_recons = np.load(f"{path}/{model_type}/recons.npy")
+            metrics = evaluate_metrics(y_true=GROUND_TRUTH, y_pred=test_recons, weights=metric_weights, print_results=False)
+
+            model_seed_var[seed][model_type] = metrics["variance"]
+            print(f"{model_type} test variance: {metrics["variance"]:.4f}")
+
+            rel_err = np.linalg.norm(test_recons[model_type] - GROUND_TRUTH) / np.linalg.norm(GROUND_TRUTH)
+            model_seed_relative_errors[seed][model_type] = rel_err
+            print(f"{model_type} test relative reconstruction error: {rel_err:.4f}")
+
+    # ---------- Seed‑level robustness analysis ----------
+    # For each model, compute the variance of relative errors across all seeds.
+    model_seed_variance_across_seeds = {}   # e.g., {model: variance_across_seeds}
 
     for model_type in args.models:
-        r2 = []
-        mae = []
-        mse = []
-        loc_recons = {}
-        for path in loc_paths:
-            test_recons = np.load(f"{path}/{model_type}/recons.npy")
-            loc_recons[os.path.basename(os.path.normpath(path))] = test_recons
+        # Collect relative errors across seeds
+        seed_errors = [model_seed_relative_errors[seed][model_type] for seed in args.seeds]
+        # If only one seed, variance is 0 (but we have multiple seeds)
+        if len(seed_errors) > 1:
+            model_seed_variance_across_seeds[model_type] = np.var(seed_errors)
+        else:
+            model_seed_variance_across_seeds[model_type] = 0.0
 
-            # ---------- Metrics ----------
-            metric_weights = metric_weighting(arg_weighting=args.weighted, weights=WEIGHTS)
-            
-            metrics = evaluate_metrics(y_true=GROUND_TRUTH, y_pred=test_recons, weights=metric_weights, print_results=False)
-            r2.append(metrics["R2"])
-            mse.append(metrics["MSE"])
-            mae.append(metrics["MAE"])
-        
-        test_recons_dict[model_type] = loc_recons
-
-        # Combine for all models
-        metrics_dict[model_type] = {
-            "R2": f"{np.mean(r2):.4f} +/- {np.std(r2):.4f}",
-            "MSE": f"{np.mean(mse):.4f} +/- {np.std(mse):.4f}",
-            "MAE": f"{np.mean(mae):.4f} +/- {np.std(mae):.4f}"
-            }
-        
-    # Print for all models
-    print(metrics_dict)
-
-    # ---------- Area-weighted evaluations: FOR EACH SENSOR LOC ----------
-    for path in loc_paths:
-        # Sort test reconstructions into dicts
-        test_recons = {}
-        for model_type, recons in test_recons_dict.items():
-            loc_name = os.path.basename(os.path.normpath(path))
-            test_recons[model_type] = recons[loc_name]
-
-        # Area-weighted mean SST over time
-        plot_area_weighted_mean_SST(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                    save_path=path, test_indices=TEST_INDICES)
-
-        # Area-weighted mean error in SST over time
-        error = plot_area_weighted_mean_error(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                                   save_path=path, test_indices=TEST_INDICES)
-
-        # Latitude-integrated mean error in SST
-        plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS, save_path=path)
-
-
-    # ---------- Area-weighted evaluations: SUMMARY FOR ALL SENSOR LOCS ----------
-    mean_test_recons, std_test_recons = mean_and_std_locations(test_recons_dict)
-
-    # Area-weighted mean SST over time
-    plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
-    # Area-weighted mean error in SST over time
-    error = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                               save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
-    # Latitude-integrated mean error in SST
-    plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS,
-                                        save_path=results_path, diff_std_dict=std_test_recons)
+        # Now you can report or store these values:
+        print(f"Model {model_type} seed‑level variance (across seeds): {model_seed_variance_across_seeds[model_type]}")

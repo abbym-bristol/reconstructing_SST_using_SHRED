@@ -103,6 +103,8 @@ if __name__ == "__main__":
     pp_data, dates_dict, norm_model, bulk_mean, train_data = split_normalise(anomaly=args.anomaly, data=data, dates=dates)
     U = svd_basis(train_data)  # Get POD basis from unnormalised training data, not restricted to set number of modes
 
+    print(f"\tTrain/val/test lengths: {len(pp_data["train"])}/{len(pp_data["val"])}/{len(pp_data["test"])}")
+
     # Get indexes for windows of data once, so it cannot differ between models and sensor locations
     window_idx = {split: get_window_indexes(data_split=pp_data[split], dates=dates_dict[split], lags=args.lags)
                    for split in ("train", "val", "test")}
@@ -142,7 +144,7 @@ if __name__ == "__main__":
 
 
     for i, seed in enumerate(args.seeds):
-        print(f"Training models for seed {seed}: {i}/{args.seeds}")
+        print(f"Training models for seed {seed}: {i+1}/{len(args.seeds)}")
         # ---------- Seed specific set up ----------
         # Set seeds
         np.random.seed(seed)
@@ -164,7 +166,7 @@ if __name__ == "__main__":
         for model_type in args.models:
             # Storage
             model_directory = os.path.join(loc_directory, model_type)
-            print("Training...")
+            print("\tTraining...")
             
             os.makedirs(model_directory, exist_ok=True)
 
@@ -187,7 +189,7 @@ if __name__ == "__main__":
             np.save(f"{model_directory}/recons", test_recons)
 
             rel_err = np.linalg.norm(test_recons - ground_truth["test"]) / np.linalg.norm(ground_truth["test"])
-            print(f"{model_type} test relative reconstruction error: {rel_err:.4f}")
+            print(f"\t{model_type} test relative reconstruction error: {rel_err:.4f}")
 
 """
 References:
