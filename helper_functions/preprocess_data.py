@@ -19,8 +19,6 @@ from helper_functions.pod import qr_place, svd_basis
 
 LAGS = 52  # The OFAM3 SST data is sampled weekly (unknown currently whether these are averaged or just for one day each week)
 
-np.random.seed(42)
-
 
 def load_dataset(area, dataset):
     """For a given dataset type (OFAM3 or NOAA) load and filter to a specified area (world, NA or GS)

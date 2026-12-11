@@ -48,7 +48,6 @@ from helper_functions.windows import build_sensor_windows, get_window_indexes
 # Seeds for set up -> sensor locations should be uniform across changing seeds
 np.random.seed(42)
 random.seed(42)
-torch.manual_seed(42)
 
 VALID_MODELS = {"SHRED-LSTM", "SHRED-GRU", "SDN", "POD", "RBFI"}
 SEEDS = [1001, 1002, 1003, 1004, 1006, 2200, 2222, 3345, 23, 42]
