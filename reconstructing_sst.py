@@ -142,7 +142,7 @@ if __name__ == "__main__":
 
 
     for i, seed in enumerate(args.seeds):
-        print(f"Training models for seed {seed}: {i}/{args.num_sensor_locs}")
+        print(f"Training models for seed {seed}: {i}/{args.seeds}")
         # ---------- Seed specific set up ----------
         # Set seeds
         np.random.seed(seed)
