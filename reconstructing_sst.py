@@ -123,6 +123,9 @@ if __name__ == "__main__":
         "dates": dates_dict,
         "test_lag_dates": window_idx["test"]["end_dates"]
     }
+    if bulk_mean is not None:
+        exp_metadata["bulk_mean"] = bulk_mean
+
     print("\tSaving metadata under: ", exp_directory)
     with open(f"{exp_directory}/metadata.json", 'w', encoding='utf-8') as f:
         json.dump(exp_metadata, f, cls=JsonEncoder)
