@@ -51,8 +51,7 @@ def shred_sdn_reconstructions(windows, hidden_dim, model_type, num_sensors, num_
     Returns:
         test_recons (numpy array): normalised reconstructions, shape (N, m)
     """
-    device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    # TODO - add mutliple training and saving (interun variability)
+    device = 'cuda' if torch.cuda.is_available() else 'cpu'  # will use 'cpu' on mac always, has combined M4 GPU/CPU chip :)
 
     if "SHRED" in model_type:
         input_key = "sensor_seqs"
