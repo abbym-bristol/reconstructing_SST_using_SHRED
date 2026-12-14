@@ -168,7 +168,7 @@ if __name__ == "__main__":
         for model_type in args.models:
             # Storage
             model_directory = os.path.join(loc_directory, model_type)
-            print("\tTraining...")
+            print(f"\tTraining {model_type}...")
             
             os.makedirs(model_directory, exist_ok=True)
 
@@ -199,7 +199,7 @@ if __name__ == "__main__":
             np.save(f"{model_directory}/recons", test_recons)
 
             rel_err = np.linalg.norm(test_recons - ground_truth["test"]) / np.linalg.norm(ground_truth["test"])
-            print(f"{model_type} test relative reconstruction error: {rel_err:.4f}")
+            print(f"\t{model_type} test relative reconstruction error: {rel_err:.4f}")
 
 """
 References:
