@@ -102,6 +102,7 @@ if __name__ == "__main__":
     # Split and normalise data (and get POD basis)
     pp_data, dates_dict, norm_model, bulk_mean, train_data = split_normalise(anomaly=args.anomaly, data=data, dates=dates)
     U = svd_basis(train_data)  # Get POD basis from unnormalised training data, not restricted to set number of modes
+    print(f"\tTrain/val/test lengths: {len(pp_data["train"])}/{len(pp_data["val"])}/{len(pp_data["test"])}")
 
     # Get indexes for windows of data once, so it cannot differ between models and sensor locations
     window_idx = {split: get_window_indexes(data_split=pp_data[split], dates=dates_dict[split], lags=args.lags)
@@ -130,6 +131,14 @@ if __name__ == "__main__":
     with open(f"{exp_directory}/metadata.json", 'w', encoding='utf-8') as f:
         json.dump(exp_metadata, f, cls=JsonEncoder)
 
+    # Set weights for training (None if area-weighting not desired)
+    if args.weighted:
+        print("\tLoss function (SHRED and SDN) will be area weighted")
+    else:
+        print("\tLoss function (SHRED and SDN) will NOT be area weighted")
+        weights = None
+
+    # ---------- Repeat over different sensor locations ----------
 
     for i in range(args.num_sensor_locs):
         print(f"Training models for location {i}/{args.num_sensor_locs}")
@@ -152,23 +161,14 @@ if __name__ == "__main__":
             "sensor_coords": list(sensor_coords)
         }
         print("\tSaving metadata under: ", loc_directory)
-        if bulk_mean is not None:
-            loc_metadata["bulk_mean"] = bulk_mean
         with open(f"{loc_directory}/metadata.json", 'w', encoding='utf-8') as f:
             json.dump(loc_metadata, f, cls=JsonEncoder)
-        
-        # Set weights for training (None if area-weighting not desired)
-        if args.weighted:
-            print("\tLoss function (SHRED and SDN) will be area weighted")
-        else:
-            print("\tLoss function (SHRED and SDN) will NOT be area weighted")
-            weights = None
 
         # ---------- Model reconstructions ----------
         for model_type in args.models:
             # Storage
             model_directory = os.path.join(loc_directory, model_type)
-            print("Training...")
+            print("\tTraining...")
             
             os.makedirs(model_directory, exist_ok=True)
 
@@ -179,6 +179,14 @@ if __name__ == "__main__":
             elif model_type == "POD":
                 best_r, val_errors = select_num_modes(val_windows=windows["val"], num_sensors=args.num_sensors, pod_basis=U,
                                                       sensor_locations=sensor_locs, sensor_placement=args.sensor_placement)
+                pod_metadata = {
+                    "num_modes": best_r,
+                    "val_errors": val_errors
+                }
+                print("\tSaving metadata under: ", loc_directory)
+                with open(f"{model_directory}/pod_metadata.json", 'w', encoding='utf-8') as f:
+                    json.dump(pod_metadata, f, cls=JsonEncoder)
+
                 recons_norm = pod_reconstructions(windows=windows["test"], num_modes=best_r, num_sensors=args.num_sensors, 
                                                   pod_basis=U, sensor_locations=sensor_locs, sensor_placement=args.sensor_placement)
             elif model_type == "RBFI":
