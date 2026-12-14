@@ -13,13 +13,13 @@ from helper_functions.area_weighting import (
     infer_resolution,
 )
 
-COLOURS = {"SHRED-LSTM":"#ffb000",
-           "SHRED-GRU": "#dc267f",
-           "SDN": "#1589e8",
-           "POD": "#631ff3",
-           "RBFI": "#fe5100",
-            "Truth": "#000000"
-            }
+COLOURS = {"SHRED-LSTM":"#E69F00",
+           "SHRED-GRU": "#009E73",
+           "SDN": "#56B4E9",
+           "POD": "#F0E442",
+           "RBFI": "#0072B2",
+           "Truth": "#000000"
+           }
 
 
 def weighted_mae(y_true, y_pred, weights):
@@ -189,7 +189,7 @@ def plot_area_weighted_mean_SST(y_true, y_pred, area_weights, save_path, test_in
                 sst_mean_df[name].to_numpy() - spread,
                 sst_mean_df[name].to_numpy() + spread,
                 color=colour_dict[name],
-                alpha=0.2,
+                alpha=0.1,
                 label=f"{name} +/- 1 SD",
             )
     plt.plot(sst_mean_df["Truth"], c=colour_dict["Truth"], ls='--', label="Truth")
@@ -247,7 +247,7 @@ def plot_area_weighted_mean_error(y_true, y_pred, area_weights, save_path, test_
                 sst_diff_df[name].to_numpy() - spread,
                 sst_diff_df[name].to_numpy() + spread,
                 color=colour_dict[name],
-                alpha=0.2,
+                alpha=0.1,
                 label=f"{name} +/- 1 SD",
             )
     plt.xticks(rotation=90)
@@ -310,7 +310,7 @@ def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour
                 vals - spread,
                 vals + spread,
                 color=colour_dict[name],
-                alpha=0.2,
+                alpha=0.1,
                 label=f"{name} +/- 1 SD",
             )
     plt.vlines(0, min(lats), max(lats), colors=['k'], linestyles=['--'], label="Truth")
