@@ -189,7 +189,7 @@ def plot_area_weighted_mean_SST(y_true, y_pred, area_weights, save_path, test_in
                 sst_mean_df[name].to_numpy() - spread,
                 sst_mean_df[name].to_numpy() + spread,
                 color=colour_dict[name],
-                alpha=0.1,
+                alpha=0.3,
                 label=f"{name} +/- 1 SD",
             )
     plt.plot(sst_mean_df["Truth"], c=colour_dict["Truth"], ls='--', label="Truth")
@@ -247,7 +247,7 @@ def plot_area_weighted_mean_error(y_true, y_pred, area_weights, save_path, test_
                 sst_diff_df[name].to_numpy() - spread,
                 sst_diff_df[name].to_numpy() + spread,
                 color=colour_dict[name],
-                alpha=0.1,
+                alpha=0.3,
                 label=f"{name} +/- 1 SD",
             )
     plt.xticks(rotation=90)
@@ -310,7 +310,7 @@ def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour
                 vals - spread,
                 vals + spread,
                 color=colour_dict[name],
-                alpha=0.1,
+                alpha=0.3,
                 label=f"{name} +/- 1 SD",
             )
     plt.vlines(0, min(lats), max(lats), colors=['k'], linestyles=['--'], label="Truth")
@@ -322,7 +322,7 @@ def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour
     plt.xlabel('Latitude-integrated mean error ($\\degree$C)')
     plt.ylabel('Latitude')
     plt.grid()
-    plt.legend(loc="best")
+    plt.legend(bbox_to_anchor=(1,1))
     plt.savefig(os.path.join(save_path, "lat_int_mean_error.png"), bbox_inches="tight", dpi=300)
     plt.close()
 
