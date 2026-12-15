@@ -263,49 +263,29 @@ def plot_area_weighted_mean_error(y_true, y_pred, area_weights, save_path, test_
     return diff_dict
 
 
-def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour_dict=COLOURS,
-                                       diff_std_dict=None):
+def plot_all_model_lat_int_mean_error(area, avg_all_time_lat_avg_diffs, lats, save_path, avg_all_time_lat_avg_stds=None, colour_dict=COLOURS):
     """Latitude-integrated mean error in SST
 
     Args:
-        area (str): area of ocean to use
-        diff_dict (dict): keys: model names, values: difference between y_pred[model name] and y_true
-        lats (numpy array): array of latitudes covered by diff_dict values
-        save_path (str): path to save figure under
+        area (str): area of ocean to use.
+        avg_all_time_lat_avg_diffs (dict): keys: model names, values: average across all locations of the Lat-Int Mean Errors.
+        lats (numpy array): array of latitudes covered by diff_dict values.
+        save_path (str): path to save figure under.
         colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
-        diff_std_dict (dict, optional): keys: model names, values: standard deviations of the errors at each
-            test index and grid cell. Used to shade a conservative spread band.
+        avg_all_time_lat_avg_stds (dict, optional): keys: model names, values: standard deviations across all locations of the Lat-Int Mean Errors.
 
     Returns:
         None
+        Plot of latitude-integrated mean error for all models in avg_all_time_lat_avg_diffs.
     """
-    avg_all_time_lat_avg_diffs = {}
-    avg_all_time_lat_avg_stds = {}
     latitude_values = np.unique(lats)
-    for name, data in diff_dict.items():
-        # For each reconstruction at a set "date", find the average difference at each latitude
-        latitude_avg_diffs = np.array([
-            pd.Series(diff_at_time).groupby(lats).mean().reindex(latitude_values).to_numpy()
-            for diff_at_time in data
-        ])
-
-        # For each latitude, calculate the mean difference over all time
-        avg_all_time_lat_avg_diffs[name] = np.mean(latitude_avg_diffs, axis=0)
-
-        if diff_std_dict is not None:
-            # Conservative estimate -> not computed each std for each point
-            latitude_avg_stds = np.array([
-                pd.Series(std_at_time).groupby(lats).mean().reindex(latitude_values).to_numpy()
-                for std_at_time in diff_std_dict[name]
-            ])
-            avg_all_time_lat_avg_stds[name] = np.mean(latitude_avg_stds, axis=0)
 
     plt.figure(figsize=(8,8))
-    plt.vlines(0, -90, 90, colors=['k'])  #, linestyles=['--'], label="Truth")
+    plt.vlines(0, -90, 90, colors=['k'])
 
     for name, vals in avg_all_time_lat_avg_diffs.items():
         plt.plot(vals, latitude_values, c=colour_dict[name], label=name)
-        if diff_std_dict is not None:
+        if avg_all_time_lat_avg_stds is not None:
             spread = avg_all_time_lat_avg_stds[name]
             plt.fill_betweenx(
                 latitude_values,
@@ -329,62 +309,41 @@ def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour
     plt.close()
 
 
-def plot_latitude_integrated_mean_error_one_each(area, diff_dict, lats, save_path, colour_dict=COLOURS,
-                                       diff_std_dict=None):
-    """Latitude-integrated mean error in SST
+def plot_individual_lat_int_mean_error(area, avg_all_time_lat_avg_diffs, lats, save_path, avg_all_time_lat_avg_stds=None, colour_dict=COLOURS):
+    """Plot latitude-integrated mean error in SST -> one plot per each individual model
 
     Args:
-        area (str): area of ocean to use
-        diff_dict (dict): keys: model names, values: difference between y_pred[model name] and y_true
-        lats (numpy array): array of latitudes covered by diff_dict values
-        save_path (str): path to save figure under
+        area (str): area of ocean to use.
+        avg_all_time_lat_avg_diffs (dict): keys: model names, values: average across all locations of the Lat-Int Mean Errors.
+        lats (numpy array): array of latitudes covered by diff_dict values.
+        save_path (str): path to save figure under.
         colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
-        diff_std_dict (dict, optional): keys: model names, values: standard deviations of the errors at each
-            test index and grid cell. Used to shade a conservative spread band.
+        avg_all_time_lat_avg_stds (dict, optional): keys: model names, values: standard deviations across all locations of the Lat-Int Mean Errors.
 
     Returns:
         None
+        Plots saved for each model in avg_all_time_lat_avg_diffs
     """
-    max_error = 0
-    min_error = 0
-
-    avg_all_time_lat_avg_diffs = {}
-    avg_all_time_lat_avg_stds = {}
     latitude_values = np.unique(lats)
-    for name, data in diff_dict.items():
-        # For each reconstruction at a set "date", find the average difference at each latitude
-        latitude_avg_diffs = np.array([
-            pd.Series(diff_at_time).groupby(lats).mean().reindex(latitude_values).to_numpy()
-            for diff_at_time in data
-        ])
 
-        # For each latitude, calculate the mean difference over all time
-        mean = np.mean(latitude_avg_diffs, axis=0)
-        avg_all_time_lat_avg_diffs[name] = mean
-        max_error = max(mean) if max(mean) > max_error else max_error
-        min_error = min(mean) if min(mean) < min_error else min_error
-        
-        if diff_std_dict is not None:
-            # Conservative estimate -> not computed each std for each point
-            latitude_avg_stds = np.array([
-                pd.Series(std_at_time).groupby(lats).mean().reindex(latitude_values).to_numpy()
-                for std_at_time in diff_std_dict[name]
-            ])
-            mean = np.mean(latitude_avg_stds, axis=0)
-            avg_all_time_lat_avg_stds[name] = mean
-
-    if diff_std_dict is not None:
+    # Find extent of plot (x axis)
+    min_error= 0
+    max_error = 0
+    if avg_all_time_lat_avg_stds is not None:
         for name, vals in avg_all_time_lat_avg_diffs.items():
             spread = avg_all_time_lat_avg_stds[name]
             max_error = max(vals+spread) if max(vals+spread) > max_error else max_error
             min_error = min(vals-spread) if min(vals-spread) < min_error else min_error
-
+    else:
+        for vals in avg_all_time_lat_avg_diffs.values():
+            max_error = max(vals) if max(vals) > max_error else max_error
+            min_error = min(vals) if min(vals) < min_error else min_error
 
     for name, vals in avg_all_time_lat_avg_diffs.items():
         plt.figure(figsize=(8,8))
         plt.vlines(0, min(lats), max(lats), colors=['k'], linestyles=['--'])
         plt.plot(vals, latitude_values, c=colour_dict[name], label="mean error")
-        if diff_std_dict is not None:
+        if avg_all_time_lat_avg_stds is not None:
             spread = avg_all_time_lat_avg_stds[name]
             plt.fill_betweenx(
                 latitude_values,
@@ -394,7 +353,7 @@ def plot_latitude_integrated_mean_error_one_each(area, diff_dict, lats, save_pat
                 alpha=0.2,
                 label=f"±1 std dev",
             )
-       
+        
         if area == "world":
             plt.ylim(-90, 90)
         elif area == "NA":
@@ -406,6 +365,52 @@ def plot_latitude_integrated_mean_error_one_each(area, diff_dict, lats, save_pat
         plt.legend()
         plt.savefig(os.path.join(save_path, f"lat_int_mean_error_{name}.png"), bbox_inches="tight", dpi=300)
         plt.close()
+
+
+def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour_dict=COLOURS,
+                                       diff_std_dict=None, individual=True):
+    """Latitude-integrated mean error in SST -> plotted one per each individual model
+
+    Args:
+        area (str): area of ocean to use
+        diff_dict (dict): keys: model names, values: difference between y_pred[model name] and y_true
+        lats (numpy array): array of latitudes covered by diff_dict values
+        save_path (str): path to save figure under
+        colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
+        diff_std_dict (dict, optional): keys: model names, values: standard deviations of the errors at each
+            test index and grid cell. Used to shade a conservative spread band.
+
+    Returns:
+        Plot(s) of latitude integrated mean error
+    """
+    avg_all_time_lat_avg_diffs = {}
+    avg_all_time_lat_avg_stds = {}
+    latitude_values = np.unique(lats)
+    for name, data in diff_dict.items():
+        # For each reconstruction at a set "date", find the average difference at each latitude
+        latitude_avg_diffs = np.array([
+            pd.Series(diff_at_time).groupby(lats).mean().reindex(latitude_values).to_numpy()
+            for diff_at_time in data
+        ])
+
+        # For each latitude, calculate the mean difference over all time
+        avg_all_time_lat_avg_diffs[name] = np.mean(latitude_avg_diffs, axis=0)
+        
+        if diff_std_dict is not None:
+            # Conservative estimate -> not computed each std for each point
+            latitude_avg_stds = np.array([
+                pd.Series(std_at_time).groupby(lats).mean().reindex(latitude_values).to_numpy()
+                for std_at_time in diff_std_dict[name]
+            ])
+            avg_all_time_lat_avg_stds[name] = np.mean(latitude_avg_stds, axis=0)
+
+    if individual:
+        plot_individual_lat_int_mean_error(area, avg_all_time_lat_avg_diffs, lats,
+                                           save_path, avg_all_time_lat_avg_stds, colour_dict)
+    else:
+        plot_all_model_lat_int_mean_error(area, avg_all_time_lat_avg_diffs, lats,
+                                          save_path, avg_all_time_lat_avg_stds, colour_dict)
+    
 
 # ---------- evaluating_sst.py specific helper ----------
 
