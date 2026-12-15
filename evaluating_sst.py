@@ -22,7 +22,6 @@ from helper_functions.evaluation import (
     plot_area_weighted_mean_error,
     plot_area_weighted_mean_SST,
     plot_latitude_integrated_mean_error,
-    plot_individual_lat_int_mean_error,
 )
 from helper_functions.saving import unpack_metadata
 from reconstructing_sst import list_of_strings
@@ -147,6 +146,6 @@ if __name__ == "__main__":
                                                save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
     # Latitude-integrated mean error in SST
     plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS,
-                                        save_path=results_path)  #, diff_std_dict=std_test_recons)
-    plot_individual_lat_int_mean_error(area=args.area, diff_dict=error, lats=LATS,
-                                                save_path=results_path, diff_std_dict=std_test_recons)
+                                        save_path=results_path, individual=False)
+    plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS,
+                                        save_path=results_path, diff_std_dict=std_test_recons, individual=True)

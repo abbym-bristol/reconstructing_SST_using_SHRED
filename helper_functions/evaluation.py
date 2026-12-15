@@ -272,7 +272,8 @@ def plot_all_model_lat_int_mean_error(area, avg_all_time_lat_avg_diffs, lats, sa
         lats (numpy array): array of latitudes covered by diff_dict values.
         save_path (str): path to save figure under.
         colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
-        avg_all_time_lat_avg_stds (dict, optional): keys: model names, values: standard deviations across all locations of the Lat-Int Mean Errors.
+        avg_all_time_lat_avg_stds (dict, optional): keys: model names, values: standard deviations across all locations
+            of the Lat-Int Mean Errors. Defaults to None.
 
     Returns:
         None
@@ -318,7 +319,8 @@ def plot_individual_lat_int_mean_error(area, avg_all_time_lat_avg_diffs, lats, s
         lats (numpy array): array of latitudes covered by diff_dict values.
         save_path (str): path to save figure under.
         colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
-        avg_all_time_lat_avg_stds (dict, optional): keys: model names, values: standard deviations across all locations of the Lat-Int Mean Errors.
+        avg_all_time_lat_avg_stds (dict, optional): keys: model names, values: standard deviations across all locations
+            of the Lat-Int Mean Errors. Defaults to None.
 
     Returns:
         None
@@ -378,7 +380,9 @@ def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour
         save_path (str): path to save figure under
         colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
         diff_std_dict (dict, optional): keys: model names, values: standard deviations of the errors at each
-            test index and grid cell. Used to shade a conservative spread band.
+            test index and grid cell. Used to shade a conservative spread band. Defaults to None.
+        individual (bool, optional): whether to plot individual plots for each model (True) or one combined plot (False).
+            Defaults to True.
 
     Returns:
         Plot(s) of latitude integrated mean error
@@ -412,7 +416,7 @@ def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour
                                           save_path, avg_all_time_lat_avg_stds, colour_dict)
     
 
-# ---------- evaluating_sst.py specific helper ----------
+# ---------- evaluating_sst.py specific helpers ----------
 
 def metric_weighting(arg_weighting, weights):
     """Configure weighting for metrics
