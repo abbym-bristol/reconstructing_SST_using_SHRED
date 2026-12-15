@@ -16,12 +16,12 @@ import numpy as np
 
 # Local imports
 from helper_functions.evaluation import (
+    LatitudeIntegratedMeanErrorPlotter,
     evaluate_metrics,
     mean_and_std_locations,
     metric_weighting,
     plot_area_weighted_mean_error,
     plot_area_weighted_mean_SST,
-    plot_latitude_integrated_mean_error,
 )
 from helper_functions.saving import unpack_metadata
 from reconstructing_sst import list_of_strings
@@ -131,9 +131,14 @@ if __name__ == "__main__":
         # error = plot_area_weighted_mean_error(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
         #                                            save_path=path, test_indices=TEST_INDICES)
 
-        # # Latitude-integrated mean error in SST
-        # plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS, save_path=path)
-
+        # Latitude-integrated mean error in SST
+        # latitude_integrated_plotter = LatitudeIntegratedMeanErrorPlotter(
+        #     area=args.area,
+        #     diff_dict=error,
+        #     lats=LATS,
+        #     save_path=results_path,
+        # )
+        # latitude_integrated_plotter.plot(individual=False, show_std=False)
 
     # ---------- Area-weighted evaluations: SUMMARY FOR ALL SENSOR LOCS ----------
     mean_test_recons, std_test_recons = mean_and_std_locations(test_recons_dict)
@@ -142,10 +147,15 @@ if __name__ == "__main__":
     plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
                                 save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
     # Area-weighted mean error in SST over time
-    error = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
+    error_dict = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
                                                save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
     # Latitude-integrated mean error in SST
-    plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS,
-                                        save_path=results_path, individual=False)
-    plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS,
-                                        save_path=results_path, diff_std_dict=std_test_recons, individual=True)
+    latitude_integrated_plotter = LatitudeIntegratedMeanErrorPlotter(
+        area=args.area,
+        diff_dict=error_dict,
+        lats=LATS,
+        save_path=results_path,
+        diff_std_dict=std_test_recons,
+    )
+    latitude_integrated_plotter.plot(individual=False, show_std=False)
+    latitude_integrated_plotter.plot(individual=True, show_std=True)
