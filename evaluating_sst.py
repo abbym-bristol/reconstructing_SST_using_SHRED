@@ -22,6 +22,7 @@ from helper_functions.evaluation import (
     plot_area_weighted_mean_error,
     plot_area_weighted_mean_SST,
     plot_latitude_integrated_mean_error,
+    plot_latitude_integrated_mean_error_one_each,
 )
 from helper_functions.saving import unpack_metadata
 from reconstructing_sst import list_of_strings
@@ -124,15 +125,15 @@ if __name__ == "__main__":
             test_recons[model_type] = recons[loc_name]
 
         # Area-weighted mean SST over time
-        plot_area_weighted_mean_SST(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                    save_path=path, test_indices=TEST_INDICES)
+        # plot_area_weighted_mean_SST(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
+        #                             save_path=path, test_indices=TEST_INDICES)
 
-        # Area-weighted mean error in SST over time
-        error = plot_area_weighted_mean_error(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                                   save_path=path, test_indices=TEST_INDICES)
+        # # Area-weighted mean error in SST over time
+        # error = plot_area_weighted_mean_error(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
+        #                                            save_path=path, test_indices=TEST_INDICES)
 
-        # Latitude-integrated mean error in SST
-        plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS, save_path=path)
+        # # Latitude-integrated mean error in SST
+        # plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS, save_path=path)
 
 
     # ---------- Area-weighted evaluations: SUMMARY FOR ALL SENSOR LOCS ----------
@@ -146,4 +147,6 @@ if __name__ == "__main__":
                                                save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
     # Latitude-integrated mean error in SST
     plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS,
-                                        save_path=results_path, diff_std_dict=std_test_recons)
+                                        save_path=results_path)  #, diff_std_dict=std_test_recons)
+    plot_latitude_integrated_mean_error_one_each(area=args.area, diff_dict=error, lats=LATS,
+                                                save_path=results_path, diff_std_dict=std_test_recons)
