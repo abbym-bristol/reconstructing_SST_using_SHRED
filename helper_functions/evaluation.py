@@ -289,7 +289,7 @@ class AreaWeightedMeanErrorPlotter:
         plt.xlabel(self.test_indices["label"])
         plt.grid()
         plt.legend(bbox_to_anchor=(1,1))
-        plt.savefig(os.path.join(self.save_path, "area_weighted_mean_error.png"), bbox_inches="tight", dpi=300)
+        plt.savefig(os.path.join(self.save_path, "area_weighted_mean_error_all_models.png"), bbox_inches="tight", dpi=300)
         plt.close()
 
     def _plot_individual_models(self, show_std=True):

@@ -21,7 +21,6 @@ from helper_functions.evaluation import (
     evaluate_metrics,
     mean_and_std_locations,
     metric_weighting,
-    plot_area_weighted_mean_error,
     plot_area_weighted_mean_SST,
 )
 from helper_functions.saving import unpack_metadata
