@@ -8,7 +8,11 @@ import numpy as np
 from helper_functions.evaluation import (
     mean_and_std_locations,
 )
-from helper_functions.evaluation_plotters import LatitudeIntegratedMeanErrorPlotter
+from helper_functions.evaluation_plotters import (
+    AreaWeightedMeanErrorPlotter,
+    AreaWeightedMeanSSTPlotter,
+    LatitudeIntegratedMeanErrorPlotter,
+)
 
 
 def test_mean_and_std():
@@ -65,3 +69,82 @@ def test_latitude_integrated_plotter_calculates_and_saves_plots(tmp_path):
     assert (tmp_path / "lat_int_mean_error_all_models.png").is_file()
     assert (tmp_path / "lat_int_mean_error_model1.png").is_file()
     assert (tmp_path / "lat_int_mean_error_model2.png").is_file()
+
+
+def test_area_weighted_mean_sst_plotter_calculates_and_saves_plots(tmp_path):
+    """The SST plotter calculates area-weighted series and saves both layouts."""
+    y_true = np.array([[1, 5], [3, 7]])
+    y_pred = {
+        "model1": np.array([[2, 9], [5, 11]]),
+        "model2": np.array([[0, 3], [2, 5]]),
+    }
+    y_pred_std = {
+        "model1": np.array([[1, 3], [2, 4]]),
+        "model2": np.array([[2, 2], [4, 2]]),
+    }
+    area_weights = np.array([3, 1])
+    test_indices = {"label": "Week", "values": np.array([10, 20])}
+    colour_dict = {
+        "Truth": "#000000",
+        "model1": "#FC8200",
+        "model2": "#03C831",
+    }
+    plotter = AreaWeightedMeanSSTPlotter(
+        y_true=y_true,
+        y_pred=y_pred,
+        area_weights=area_weights,
+        save_path=tmp_path,
+        test_indices=test_indices,
+        colour_dict=colour_dict,
+        y_pred_std=y_pred_std,
+    )
+
+    np.testing.assert_allclose(plotter.truth_sst_mean, [2, 4])
+    np.testing.assert_allclose(plotter.sst_mean_df["model1"], [3.75, 6.5])
+    np.testing.assert_allclose(plotter.sst_mean_df["model2"], [0.75, 2.75])
+
+    plotter.plot(individual=False, show_std=True)
+    plotter.plot(individual=True, show_std=True)
+
+    assert (tmp_path / "area_weighted_mean_SST_all_models.png").is_file()
+    assert (tmp_path / "area_weighted_mean_SST_model1.png").is_file()
+    assert (tmp_path / "area_weighted_mean_SST_model2.png").is_file()
+
+
+def test_area_weighted_mean_error_plotter_calculates_and_saves_plots(tmp_path):
+    """The error plotter calculates differences and saves both layouts."""
+    y_true = np.array([[1, 5], [3, 7]])
+    y_pred = {
+        "model1": np.array([[2, 9], [5, 11]]),
+        "model2": np.array([[0, 3], [2, 5]]),
+    }
+    y_pred_std = {
+        "model1": np.array([[1, 3], [2, 4]]),
+        "model2": np.array([[2, 2], [4, 2]]),
+    }
+    area_weights = np.array([3, 1])
+    test_indices = {"label": "Week", "values": np.array([10, 20])}
+    colour_dict = {
+        "model1": "#FC8200",
+        "model2": "#03C831",
+    }
+    plotter = AreaWeightedMeanErrorPlotter(
+        y_true=y_true,
+        y_pred=y_pred,
+        area_weights=area_weights,
+        save_path=tmp_path,
+        test_indices=test_indices,
+        colour_dict=colour_dict,
+        y_pred_std=y_pred_std,
+    )
+
+    np.testing.assert_allclose(plotter.sst_diff_df["model1"], [1.75, 2.5])
+    np.testing.assert_allclose(plotter.sst_diff_df["model2"], [-1.25, -1.25])
+    np.testing.assert_allclose(plotter.diff_dict["model1"], y_pred["model1"] - y_true)
+
+    plotter.plot(individual=False, show_std=False)
+    plotter.plot(individual=True, show_std=True)
+
+    assert (tmp_path / "area_weighted_mean_error_all_models.png").is_file()
+    assert (tmp_path / "area_weighted_mean_error_model1.png").is_file()
+    assert (tmp_path / "area_weighted_mean_error_model2.png").is_file()
