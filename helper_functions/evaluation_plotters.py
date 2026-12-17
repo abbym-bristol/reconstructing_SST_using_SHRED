@@ -31,6 +31,7 @@ class AreaWeightedMeanSSTPlotter:
         self.test_indices = test_indices
         self.truth_sst_mean = area_weighted_mean(data=y_true, area_weights=self.area_weights)
         self.stds = y_pred_std
+        self.models = y_pred.keys()
 
         self._calculate_mean_sst(y_pred)
 
@@ -43,8 +44,8 @@ class AreaWeightedMeanSSTPlotter:
         for name, data in y_pred.items():
             sst_mean_dict[name] = area_weighted_mean(data=data, area_weights=self.area_weights)
     
-        self.sst_mean_df = pd.DataFrame(sst_mean_dict).set_index(self.test_indices["label"])
-
+        self.sst_mean_df = pd.DataFrame(sst_mean_dict)
+        self.sst_mean_df = self.sst_mean_df.set_index(self.test_indices["label"])
 
     def plot(self, individual=True, show_std=True):
         """Create individual model plots or one plot containing all models.
@@ -56,7 +57,7 @@ class AreaWeightedMeanSSTPlotter:
         Returns:
             Plot(s) of area-weighted mean error
         """
-        show_std = show_std and self.mean_error_stds is not None
+        show_std = show_std and self.stds is not None
         if individual:
             self._plot_individual_models(show_std)
         else:
@@ -72,7 +73,8 @@ class AreaWeightedMeanSSTPlotter:
             Combined plot of area-weighted mean error for all models in sst_diff_df.
         """
         plt.figure(figsize=(8,8))
-        for name in self.sst_mean_df.index:  # For each model
+        plt.plot(self.sst_mean_df["Truth"], c=self.colour_dict["Truth"], ls='--', label="Truth")
+        for name in self.models:  # For each model
             plt.plot(self.sst_mean_df[name], c=self.colour_dict[name], ls='-', label=name)
             if show_std:
                 # spread = area_weighted_std(sigma=y_pred_std[name], area_weights=area_weights)  # If the errors are independent
@@ -86,7 +88,6 @@ class AreaWeightedMeanSSTPlotter:
                     alpha=0.3,
                     label=f"{name} +/- 1 SD",
                 )
-        plt.plot(self.sst_mean_df["Truth"], c=self.colour_dict["Truth"], ls='--', label="Truth")
         plt.xticks(rotation=90)
         plt.xlabel(self.test_indices["label"])
         plt.ylabel("Area-weighted mean SST ($\\degree$C)")
@@ -106,9 +107,10 @@ class AreaWeightedMeanSSTPlotter:
         Returns:
             Individual plots of area-weighted mean error for all models in sst_diff_df.
         """
-        for name in self.sst_mean_df.index:  # For each model
+        for name in self.models:  # For each model
             plt.figure(figsize=(8,8))
-            plt.plot(self.sst_mean_df[name], c=self.colour_dict[name], ls='-', label=name)
+            plt.plot(self.sst_mean_df["Truth"], c=self.colour_dict["Truth"], ls='--', label="Truth")
+            plt.plot(self.sst_mean_df[name], c=self.colour_dict[name], ls='-', label="mean SST")
             if show_std:
                 # spread = area_weighted_std(sigma=y_pred_std[name], area_weights=area_weights)  # If the errors are independent
                 spread = area_weighted_mean(self.stds[name], self.area_weights)  
@@ -119,9 +121,8 @@ class AreaWeightedMeanSSTPlotter:
                     self.sst_mean_df[name].to_numpy() + spread,
                     color=self.colour_dict[name],
                     alpha=0.3,
-                    label=f"{name} +/- 1 SD",
+                    label="±1 std dev",
                 )
-            plt.plot(self.sst_mean_df["Truth"], c=self.colour_dict["Truth"], ls='--', label="Truth")
             plt.xticks(rotation=90)
             plt.xlabel(self.test_indices["label"])
             plt.ylabel("Area-weighted mean SST ($\\degree$C)")
@@ -239,7 +240,7 @@ class AreaWeightedMeanErrorPlotter:
         """
         for name, data in self.sst_diff_df.items():
             plt.figure(figsize=(8,8))
-            plt.plot(data, c=self.colour_dict[name], label="mean_error")
+            plt.plot(data, c=self.colour_dict[name], label="mean error")
             plt.hlines(0, self.test_indices["values"][0], self.test_indices["values"][-1], colors=['k'], linestyles=['--'])
             if show_std:
                 # spread = area_weighted_std(sigma=self.mean_error_stds[name], area_weights=self.area_weights)  # If the errors are independent
