@@ -268,7 +268,7 @@ class AreaWeightedMeanErrorPlotter:
             Combined plot of area-weighted mean error for all models in sst_diff_df.
         """
         plt.figure(figsize=(8,8))
-        plt.hlines(0, self.test_indices["values"][0], self.test_indices["values"][-1], colors=['k'], linestyles=['-'], label="Truth")
+        plt.hlines(0, self.test_indices["values"][0], self.test_indices["values"][-1], colors=['k'], linestyles=['-'])
         for name, data in self.sst_diff_df.items():
             plt.plot(data, c=self.colour_dict[name], label=name)
             if show_std:
@@ -288,7 +288,7 @@ class AreaWeightedMeanErrorPlotter:
         plt.ylabel("Area-weighted mean error ($\\degree$C)")
         plt.xlabel(self.test_indices["label"])
         plt.grid()
-        plt.legend(bbox_to_anchor=(1,1))
+        plt.legend(bbox_to_anchor=(1,1), title="Model")
         plt.savefig(os.path.join(self.save_path, "area_weighted_mean_error_all_models.png"), bbox_inches="tight", dpi=300)
         plt.close()
 
@@ -301,10 +301,10 @@ class AreaWeightedMeanErrorPlotter:
         Returns:
             Individual plots of area-weighted mean error for all models in sst_diff_df.
         """
-        plt.figure(figsize=(8,8))
         for name, data in self.sst_diff_df.items():
+            plt.figure(figsize=(8,8))
             plt.plot(data, c=self.colour_dict[name], label="mean_error")
-            plt.hlines(0, self.test_indices["values"][0], self.test_indices["values"][-1], colors=['k'], linestyles=['--'], label="Truth")
+            plt.hlines(0, self.test_indices["values"][0], self.test_indices["values"][-1], colors=['k'], linestyles=['--'])
             if show_std:
                 # spread = area_weighted_std(sigma=self.mean_error_stds[name], area_weights=self.area_weights)  # If the errors are independent
                 spread = area_weighted_mean(self.mean_error_stds[name], self.area_weights)  
