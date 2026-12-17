@@ -16,6 +16,7 @@ import numpy as np
 
 # Local imports
 from helper_functions.evaluation import (
+    AreaWeightedMeanErrorPlotter,
     LatitudeIntegratedMeanErrorPlotter,
     evaluate_metrics,
     mean_and_std_locations,
@@ -146,9 +147,14 @@ if __name__ == "__main__":
     # Area-weighted mean SST over time
     plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
                                 save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
+    
     # Area-weighted mean error in SST over time
-    error_dict = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                               save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
+    mean_error_plotter = AreaWeightedMeanErrorPlotter(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
+                                                      save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
+    error_dict = mean_error_plotter.get_diff_dict()
+    mean_error_plotter.plot(individual=False, show_std=False)
+    mean_error_plotter.plot(individual=True, show_std=True)
+    
     # Latitude-integrated mean error in SST
     latitude_integrated_plotter = LatitudeIntegratedMeanErrorPlotter(
         area=args.area,
