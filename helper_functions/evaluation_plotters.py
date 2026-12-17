@@ -10,7 +10,54 @@ from helper_functions.area_weighting import area_weighted_mean
 from helper_functions.evaluation import COLOURS
 
 
-class AreaWeightedMeanSSTPlotter:
+class BaseEvaluationPlotter:
+    """Shared plotting behavior for evaluation plotters."""
+
+    def __init__(self, save_path, colour_dict, stds=None):
+        """Init"""
+        self.save_path = save_path
+        self.colour_dict = colour_dict
+        self.stds = stds
+
+    def plot(self, individual=True, show_std=True):
+        """Create individual model plots or one plot containing all models.
+
+        Args:
+            individual (bool, optional): wehther to plot individual (True) or one combined (False) plot
+            show_std (bool, optional): whether to plot the standard deviation as a shaded area
+    
+        Outputs:
+            Plot(s)
+        """
+        show_std = show_std and self.stds is not None
+        if individual:
+            self._plot_individual_models(show_std)
+        else:
+            self._plot_all_models(show_std)
+
+    @staticmethod
+    def _save_and_close(filename):
+        plt.savefig(filename, bbox_inches="tight", dpi=300)
+        plt.close()
+
+
+class TimeSeriesEvaluationPlotter(BaseEvaluationPlotter):
+    """Shared behavior for plots with a test-set time axis."""
+
+    def __init__(self, save_path, test_indices, colour_dict, stds=None):
+        """Init"""
+        super().__init__(save_path=save_path, colour_dict=colour_dict, stds=stds)
+        self.test_indices = test_indices
+
+    def _configure_time_axis(self, ylabel):
+        plt.xticks(rotation=90)
+        plt.xlabel(self.test_indices["label"])
+        plt.ylabel(ylabel)
+        plt.grid()
+        plt.xlim(self.test_indices["values"][0], self.test_indices["values"][-1])
+
+
+class AreaWeightedMeanSSTPlotter(TimeSeriesEvaluationPlotter):
     """Plot area-weighted mean SST"""
 
     def __init__(self, y_true, y_pred, area_weights, save_path, test_indices, colour_dict=COLOURS, y_pred_std=None):
@@ -25,12 +72,14 @@ class AreaWeightedMeanSSTPlotter:
             diff_std_dict (dict, optional): keys: model names, values: standard deviations of the errors at each
                 test index and grid cell. Used to shade a conservative spread band. Defaults to None.
         """
+        super().__init__(
+            save_path=save_path,
+            test_indices=test_indices,
+            colour_dict=colour_dict,
+            stds=y_pred_std,
+        )
         self.area_weights = area_weights
-        self.save_path = save_path
-        self.colour_dict = colour_dict
-        self.test_indices = test_indices
         self.truth_sst_mean = area_weighted_mean(data=y_true, area_weights=self.area_weights)
-        self.stds = y_pred_std
         self.models = y_pred.keys()
 
         self._calculate_mean_sst(y_pred)
@@ -46,22 +95,6 @@ class AreaWeightedMeanSSTPlotter:
     
         self.sst_mean_df = pd.DataFrame(sst_mean_dict)
         self.sst_mean_df = self.sst_mean_df.set_index(self.test_indices["label"])
-
-    def plot(self, individual=True, show_std=True):
-        """Create individual model plots or one plot containing all models.
-
-        Args:
-            individual (bool, optional): wehther to plot individual (True) or one combined (False) plot
-            show_std (bool, optional): whether to plot the standard deviation as a shaded area
-    
-        Returns:
-            Plot(s) of area-weighted mean error
-        """
-        show_std = show_std and self.stds is not None
-        if individual:
-            self._plot_individual_models(show_std)
-        else:
-            self._plot_all_models(show_std)
 
     def _plot_all_models(self, show_std=True):
         """Make combined plot of area-weighted mean error in SST over time
@@ -88,14 +121,9 @@ class AreaWeightedMeanSSTPlotter:
                     alpha=0.3,
                     label=f"{name} +/- 1 SD",
                 )
-        plt.xticks(rotation=90)
-        plt.xlabel(self.test_indices["label"])
-        plt.ylabel("Area-weighted mean SST ($\\degree$C)")
+        self._configure_time_axis("Area-weighted mean SST ($\\degree$C)")
         plt.legend(bbox_to_anchor=(1,1))
-        plt.grid()
-        plt.xlim(self.test_indices["values"][0], self.test_indices["values"][-1])
-        plt.savefig(os.path.join(self.save_path, "area_weighted_mean_SST_all_models.png"), bbox_inches="tight", dpi=300)
-        plt.close()
+        self._save_and_close(os.path.join(self.save_path, "area_weighted_mean_SST_all_models.png"))
 
        
     def _plot_individual_models(self, show_std=True):
@@ -123,17 +151,12 @@ class AreaWeightedMeanSSTPlotter:
                     alpha=0.3,
                     label="±1 std dev",
                 )
-            plt.xticks(rotation=90)
-            plt.xlabel(self.test_indices["label"])
-            plt.ylabel("Area-weighted mean SST ($\\degree$C)")
+            self._configure_time_axis("Area-weighted mean SST ($\\degree$C)")
             plt.legend(bbox_to_anchor=(1,1))
-            plt.grid()
-            plt.xlim(self.test_indices["values"][0], self.test_indices["values"][-1])
-            plt.savefig(os.path.join(self.save_path, f"area_weighted_mean_SST_{name}.png"), bbox_inches="tight", dpi=300)
-            plt.close()
+            self._save_and_close(os.path.join(self.save_path, f"area_weighted_mean_SST_{name}.png"))
 
 
-class AreaWeightedMeanErrorPlotter:
+class AreaWeightedMeanErrorPlotter(TimeSeriesEvaluationPlotter):
     """Calculate and plot area-weighted mean SST errors."""
 
     def __init__(self, y_true, y_pred, area_weights, save_path, test_indices, colour_dict=COLOURS, y_pred_std=None):
@@ -148,10 +171,13 @@ class AreaWeightedMeanErrorPlotter:
             diff_std_dict (dict, optional): keys: model names, values: standard deviations of the errors at each
                 test index and grid cell. Used to shade a conservative spread band. Defaults to None.
         """
+        super().__init__(
+            save_path=save_path,
+            test_indices=test_indices,
+            colour_dict=colour_dict,
+            stds=y_pred_std,
+        )
         self.area_weights = area_weights
-        self.save_path = save_path
-        self.colour_dict = colour_dict
-        self.test_indices = test_indices
         self.mean_error_stds = y_pred_std
 
         self._calculate_mean_errors(y_pred, y_true)
@@ -179,22 +205,6 @@ class AreaWeightedMeanErrorPlotter:
         """Return dictionary of differences (y_pred - y_true)"""
         return self.diff_dict
 
-    def plot(self, individual=True, show_std=True):
-        """Create individual model plots or one plot containing all models.
-
-        Args:
-            individual (bool, optional): wehther to plot individual (True) or one combined (False) plot
-            show_std (bool, optional): whether to plot the standard deviation as a shaded area
-    
-        Returns:
-            Plot(s) of area-weighted mean error
-        """
-        show_std = show_std and self.mean_error_stds is not None
-        if individual:
-            self._plot_individual_models(show_std)
-        else:
-            self._plot_all_models(show_std)
-
     def _plot_all_models(self, show_std=True):
         """Make combined plot of area-weighted mean error in SST over time
 
@@ -205,7 +215,7 @@ class AreaWeightedMeanErrorPlotter:
             Combined plot of area-weighted mean error for all models in sst_diff_df.
         """
         plt.figure(figsize=(8,8))
-        plt.hlines(0, self.test_indices["values"][0], self.test_indices["values"][-1], colors=['k'], linestyles=['-'])
+        plt.hlines(0, self.test_indices["values"][0], self.test_indices["values"][-1], colors=['k'], linestyles=['--'])
         for name, data in self.sst_diff_df.items():
             plt.plot(data, c=self.colour_dict[name], label=name)
             if show_std:
@@ -220,14 +230,9 @@ class AreaWeightedMeanErrorPlotter:
                     alpha=0.3,
                     label=f"{name} ±1 std dev",
                 )
-        plt.xticks(rotation=90)
-        plt.xlim(self.test_indices["values"][0], self.test_indices["values"][-1])
-        plt.ylabel("Area-weighted mean error ($\\degree$C)")
-        plt.xlabel(self.test_indices["label"])
-        plt.grid()
+        self._configure_time_axis("Area-weighted mean error ($\\degree$C)")
         plt.legend(bbox_to_anchor=(1,1), title="Model")
-        plt.savefig(os.path.join(self.save_path, "area_weighted_mean_error_all_models.png"), bbox_inches="tight", dpi=300)
-        plt.close()
+        self._save_and_close(os.path.join(self.save_path, "area_weighted_mean_error_all_models.png"))
 
     def _plot_individual_models(self, show_std=True):
         """Make individual plots of area-weighted mean error in SST over time
@@ -254,17 +259,12 @@ class AreaWeightedMeanErrorPlotter:
                     alpha=0.3,
                     label="±1 std dev",
                 )
-            plt.xticks(rotation=90)
-            plt.xlim(self.test_indices["values"][0], self.test_indices["values"][-1])
-            plt.ylabel("Area-weighted mean error ($\\degree$C)")
-            plt.xlabel(self.test_indices["label"])
-            plt.grid()
+            self._configure_time_axis("Area-weighted mean error ($\\degree$C)")
             plt.legend()
-            plt.savefig(os.path.join(self.save_path, f"area_weighted_mean_error_{name}.png"), bbox_inches="tight", dpi=300)
-            plt.close()
+            self._save_and_close(os.path.join(self.save_path, f"area_weighted_mean_error_{name}.png"))
 
 
-class LatitudeIntegratedMeanErrorPlotter:
+class LatitudeIntegratedMeanErrorPlotter(BaseEvaluationPlotter):
     """Calculate and plot latitude-integrated mean SST errors."""
 
     def __init__(self, area, diff_dict, lats, save_path, colour_dict=COLOURS, diff_std_dict=None):
@@ -279,10 +279,9 @@ class LatitudeIntegratedMeanErrorPlotter:
             diff_std_dict (dict, optional): keys: model names, values: standard deviations of the errors at each
                 test index and grid cell. Used to shade a conservative spread band. Defaults to None.
         """
+        super().__init__(save_path=save_path, colour_dict=colour_dict, stds=diff_std_dict)
         self.area = area
         self.lats = lats
-        self.save_path = save_path
-        self.colour_dict = colour_dict
         self.latitude_values = np.unique(lats)
 
         self._calculate_mean_errors_and_stds(diff_dict, diff_std_dict)
@@ -307,22 +306,6 @@ class LatitudeIntegratedMeanErrorPlotter:
                 ])
                 self.mean_error_stds[name] = np.mean(latitude_avg_stds, axis=0)
 
-    def plot(self, individual=True, show_std=True):
-        """Create individual model plots or one plot containing all models.
-
-        Args:
-            individual (bool, optional): wehther to plot individual (True) or one combined (False) plot
-            show_std (bool, optional): whether to plot the standard deviation as a shaded area
-    
-        Returns:
-            Plot(s) of latitude integrated mean error
-        """
-        show_std = show_std and self.mean_error_stds is not None
-        if individual:
-            self._plot_individual_models(show_std)
-        else:
-            self._plot_all_models(show_std)
-
     def _plot_all_models(self, show_std):
         """Make combined plot
 
@@ -333,7 +316,7 @@ class LatitudeIntegratedMeanErrorPlotter:
             Combined plot of latitude-integrated mean error for all models in avg_all_time_lat_avg_diffs.
         """
         plt.figure(figsize=(8, 8))
-        plt.vlines(0, -90, 90, colors=['k'])
+        plt.vlines(0, -90, 90, colors=['k'], linestyles=['--'])
 
         for name, values in self.mean_errors.items():
             plt.plot(values, self.latitude_values, c=self.colour_dict[name], label=name)
@@ -357,12 +340,7 @@ class LatitudeIntegratedMeanErrorPlotter:
         plt.ylabel('Latitude')
         plt.grid()
         plt.legend(bbox_to_anchor=(1, 1), title="Model")
-        plt.savefig(
-            os.path.join(self.save_path, "lat_int_mean_error_all_models.png"),
-            bbox_inches="tight",
-            dpi=300,
-        )
-        plt.close()
+        self._save_and_close(os.path.join(self.save_path, "lat_int_mean_error_all_models.png"))
 
     def _plot_individual_models(self, show_std):
         """Make individual plots
@@ -409,9 +387,4 @@ class LatitudeIntegratedMeanErrorPlotter:
             plt.ylabel('Latitude')
             plt.grid()
             plt.legend()
-            plt.savefig(
-                os.path.join(self.save_path, f"lat_int_mean_error_{name}.png"),
-                bbox_inches="tight",
-                dpi=300,
-            )
-            plt.close()
+            self._save_and_close(os.path.join(self.save_path, f"lat_int_mean_error_{name}.png"))

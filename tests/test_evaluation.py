@@ -6,9 +6,9 @@ Run with: python -m pytest tests/
 import numpy as np
 
 from helper_functions.evaluation import (
-    LatitudeIntegratedMeanErrorPlotter,
     mean_and_std_locations,
 )
+from helper_functions.evaluation_plotters import LatitudeIntegratedMeanErrorPlotter
 
 
 def test_mean_and_std():
