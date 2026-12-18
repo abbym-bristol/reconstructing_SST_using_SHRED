@@ -1,25 +1,16 @@
 """evaluation.py"""
 
-import os
-
-import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 
-from helper_functions.area_weighting import (
-    LatLongGrid,
-    area_weighted_mean,
-    area_weighted_std,
-    infer_resolution,
-)
+from helper_functions.area_weighting import area_weighted_mean
 
-COLOURS = {"SHRED-LSTM":"#ffb000",
-           "SHRED-GRU": "#dc267f",
-           "SDN": "#1589e8",
-           "POD": "#631ff3",
-           "RBFI": "#fe5100",
-            "Truth": "#000000"
-            }
+COLOURS = {"SHRED-LSTM":"#FC8200",
+           "SHRED-GRU": "#03C831",
+           "SDN": "#00649E",
+           "POD": "#FEE500",
+           "RBFI": "#68BEF1",
+           "Truth": "#000000"
+           }
 
 
 def weighted_mae(y_true, y_pred, weights):
@@ -144,189 +135,7 @@ def mask_array_by_lat_long(array, lats, longs, area="GS"):
     return masked
 
 
-# ---------- Plotting functions ----------
-
-# TODO - Plot spread on single location plots, by doing IQR shading??? What's the appropriate spread on the global mean timeseries? Is there one?
-
-def plot_area_weighted_mean_SST(y_true, y_pred, area_weights, save_path, test_indices, colour_dict=COLOURS,
-                               y_pred_std=None):
-    """Area-weighted mean SST over time
-    
-    Args:
-        y_true (numpy_array): ground truth data
-        y_pred (dict): keys: model names, values: reconstructions made by model for each item in test set
-        area_weights (numpy_array): area weights corresponding to the predicted full-field shape (y_pred.shape[1]) or None
-        save_path (str): path to save figure under
-        test_indices (dict): {"values": test indices to use, "label": x-axis label to use}
-        colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
-        y_pred_std (dict, optional): keys: model names, values: standard deviations of area-weighted mean
-            reconstructions over test indices. When provided, shades the mean +/- one standard deviation.
-
-    Returns:
-        None
-    """
-    truth_sst_mean = area_weighted_mean(data=y_true, area_weights=area_weights)
-    sst_mean_dict = {
-        test_indices["label"]: test_indices["values"],
-        "Truth": truth_sst_mean
-    }
-    for name, data in y_pred.items():
-        test_sst_mean = area_weighted_mean(data=data, area_weights=area_weights)
-        sst_mean_dict[name] = test_sst_mean
-
-    sst_mean_df = pd.DataFrame(sst_mean_dict)
-    sst_mean_df = sst_mean_df.set_index(test_indices["label"])
-
-    plt.figure()
-    for name in y_pred.keys():  # For each model
-        plt.plot(sst_mean_df[name], c=colour_dict[name], ls='-', label=name)
-        if y_pred_std is not None:
-            # spread = area_weighted_std(sigma=y_pred_std[name], area_weights=area_weights)  # If the errors are independent
-            spread = area_weighted_mean(y_pred_std[name], area_weights)  
-                # This is the upper bound of the spread if the cell errors are strongly/fully correlated
-            plt.fill_between(
-                sst_mean_df.index,
-                sst_mean_df[name].to_numpy() - spread,
-                sst_mean_df[name].to_numpy() + spread,
-                color=colour_dict[name],
-                alpha=0.2,
-                label=f"{name} +/- 1 SD",
-            )
-    plt.plot(sst_mean_df["Truth"], c=colour_dict["Truth"], ls='--', label="Truth")
-    plt.xticks(rotation=90)
-    plt.xlabel(test_indices["label"])
-    plt.ylabel("Area-weighted mean SST ($\\degree$C)")
-    plt.legend(bbox_to_anchor=(1,1))
-    plt.grid()
-    plt.xlim(test_indices["values"][0], test_indices["values"][-1])
-    plt.savefig(os.path.join(save_path, "area_weighted_mean_SST.png"), bbox_inches="tight", dpi=300)
-    plt.close()
-
-
-def plot_area_weighted_mean_error(y_true, y_pred, area_weights, save_path, test_indices, colour_dict=COLOURS, y_pred_std=None):
-    """Area-weighted mean error in SST over time
-    
-    Args:
-        y_true (numpy_array): ground truth data
-        y_pred (dict): keys: model names, values: reconstructions made by model for each item in test set
-        area_weights (numpy_array): area weights corresponding to the predicted full-field shape (y_pred.shape[1]) or None
-        save_path (str): path to save figure under
-        test_indices (dict): {"values": test indices to use, "label": x-axis label to use}
-        colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
-        y_pred_std (dict, optional): keys: model names, values: standard deviations of area-weighted mean
-            reconstructions over test indices. When provided, shades the mean +/- one standard deviation.
-
-    Returns:
-        diff_dict (dict): keys: model names, values: difference between y_pred[model name] and y_true
-    """
-    diff_dict = {}
-    mean_diff = {}
-    for name, data in y_pred.items():
-        diff = data - y_true
-        mean = area_weighted_mean(data=diff, area_weights=area_weights)
-        diff_dict[name] = diff
-        mean_diff[name] = np.array(mean)
-
-    sst_diff_dict = {
-        test_indices["label"]: test_indices["values"],
-    }
-    for name, data in mean_diff.items():
-        sst_diff_dict[name] = data
-    sst_diff_df = pd.DataFrame(sst_diff_dict)
-    sst_diff_df = sst_diff_df.set_index(test_indices["label"])
-
-    plt.figure(figsize=(8,8))
-    for name, data in sst_diff_df.items():
-        plt.plot(data, c=colour_dict[name], label=name)
-        if y_pred_std is not None:
-            # spread = area_weighted_std(sigma=y_pred_std[name], area_weights=area_weights)  # If the errors are independent
-            spread = area_weighted_mean(y_pred_std[name], area_weights)  
-                # This is the upper bound of the spread if the cell errors are strongly/fully correlated
-            plt.fill_between(
-                sst_diff_df.index,
-                sst_diff_df[name].to_numpy() - spread,
-                sst_diff_df[name].to_numpy() + spread,
-                color=colour_dict[name],
-                alpha=0.2,
-                label=f"{name} +/- 1 SD",
-            )
-    plt.xticks(rotation=90)
-    plt.hlines(0, test_indices["values"][0], test_indices["values"][-1], colors=['k'], linestyles=['--'], label="Truth")
-    plt.xlim(test_indices["values"][0], test_indices["values"][-1])
-    plt.ylabel("Area-weighted mean error ($\\degree$C)")
-    plt.xlabel(test_indices["label"])
-    plt.grid()
-    plt.legend(bbox_to_anchor=(1,1))
-    plt.savefig(os.path.join(save_path, "area_weighted_mean_error.png"), bbox_inches="tight", dpi=300)
-    plt.close()
-
-    return diff_dict
-
-
-def plot_latitude_integrated_mean_error(area, diff_dict, lats, save_path, colour_dict=COLOURS,
-                                       diff_std_dict=None):
-    """Latitude-integrated mean error in SST
-
-    Args:
-        area (str): area of ocean to use
-        diff_dict (dict): keys: model names, values: difference between y_pred[model name] and y_true
-        lats (numpy array): array of latitudes covered by diff_dict values
-        save_path (str): path to save figure under
-        colour_dict (dict, optional): keys: model names, values: colours specified in hexcode. Defaults to COLOURS.
-        diff_std_dict (dict, optional): keys: model names, values: standard deviations of the errors at each
-            test index and grid cell. Used to shade a conservative spread band.
-
-    Returns:
-        None
-    """
-    avg_all_time_lat_avg_diffs = {}
-    avg_all_time_lat_avg_stds = {}
-    latitude_values = np.unique(lats)
-    for name, data in diff_dict.items():
-        # For each reconstruction at a set "date", find the average difference at each latitude
-        latitude_avg_diffs = np.array([
-            pd.Series(diff_at_time).groupby(lats).mean().reindex(latitude_values).to_numpy()
-            for diff_at_time in data
-        ])
-
-        # For each latitude, calculate the mean difference over all time
-        avg_all_time_lat_avg_diffs[name] = np.mean(latitude_avg_diffs, axis=0)
-
-        if diff_std_dict is not None:
-            # Conservative estimate -> not computed each std for each point
-            latitude_avg_stds = np.array([
-                pd.Series(std_at_time).groupby(lats).mean().reindex(latitude_values).to_numpy()
-                for std_at_time in diff_std_dict[name]
-            ])
-            avg_all_time_lat_avg_stds[name] = np.mean(latitude_avg_stds, axis=0)
-
-    plt.figure(figsize=(8,8))
-    for name, vals in avg_all_time_lat_avg_diffs.items():
-        plt.plot(vals, latitude_values, c=colour_dict[name], label=name)
-        if diff_std_dict is not None:
-            spread = avg_all_time_lat_avg_stds[name]
-            plt.fill_betweenx(
-                latitude_values,
-                vals - spread,
-                vals + spread,
-                color=colour_dict[name],
-                alpha=0.2,
-                label=f"{name} +/- 1 SD",
-            )
-    plt.vlines(0, min(lats), max(lats), colors=['k'], linestyles=['--'], label="Truth")
-    if area == "world":
-        plt.ylim(-90, 90)
-    elif area == "NA":
-        plt.ylim(0, 60)
-
-    plt.xlabel('Latitude-integrated mean error ($\\degree$C)')
-    plt.ylabel('Latitude')
-    plt.grid()
-    plt.legend(loc="best")
-    plt.savefig(os.path.join(save_path, "lat_int_mean_error.png"), bbox_inches="tight", dpi=300)
-    plt.close()
-
-# ---------- evaluating_sst.py specific helper ----------
+# ---------- evaluating_sst.py specific helpers ----------
 
 def metric_weighting(arg_weighting, weights):
     """Configure weighting for metrics

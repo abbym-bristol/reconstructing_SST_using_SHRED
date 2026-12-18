@@ -19,9 +19,11 @@ from helper_functions.evaluation import (
     evaluate_metrics,
     mean_and_std_locations,
     metric_weighting,
-    plot_area_weighted_mean_error,
-    plot_area_weighted_mean_SST,
-    plot_latitude_integrated_mean_error,
+)
+from helper_functions.evaluation_plotters import (
+    AreaWeightedMeanErrorPlotter,
+    AreaWeightedMeanSSTPlotter,
+    LatitudeIntegratedMeanErrorPlotter,
 )
 from helper_functions.saving import unpack_metadata
 from reconstructing_sst import list_of_strings
@@ -124,26 +126,40 @@ if __name__ == "__main__":
             test_recons[model_type] = recons[loc_name]
 
         # Area-weighted mean SST over time
-        plot_area_weighted_mean_SST(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                    save_path=path, test_indices=TEST_INDICES)
+        # plot_area_weighted_mean_SST(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
+        #                             save_path=path, test_indices=TEST_INDICES)
 
-        # Area-weighted mean error in SST over time
-        error = plot_area_weighted_mean_error(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                                   save_path=path, test_indices=TEST_INDICES)
+        # # Area-weighted mean error in SST over time
+        # error = plot_area_weighted_mean_error(y_pred=test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
+        #                                            save_path=path, test_indices=TEST_INDICES)
 
         # Latitude-integrated mean error in SST
-        plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS, save_path=path)
-
+        # latitude_integrated_plotter = LatitudeIntegratedMeanErrorPlotter(
+        #     area=args.area,
+        #     diff_dict=error,
+        #     lats=LATS,
+        #     save_path=results_path,
+        # )
+        # latitude_integrated_plotter.plot(individual=False, show_std=False)
 
     # ---------- Area-weighted evaluations: SUMMARY FOR ALL SENSOR LOCS ----------
     mean_test_recons, std_test_recons = mean_and_std_locations(test_recons_dict)
 
     # Area-weighted mean SST over time
-    plot_area_weighted_mean_SST(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
+    mean_sst_plotter = AreaWeightedMeanSSTPlotter(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
+                                                  save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
+    mean_sst_plotter.plot(individual=False, show_std=False)
+    mean_sst_plotter.plot(individual=True, show_std=True)
+    
     # Area-weighted mean error in SST over time
-    error = plot_area_weighted_mean_error(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
-                                               save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
+    mean_error_plotter = AreaWeightedMeanErrorPlotter(y_pred=mean_test_recons, y_true=GROUND_TRUTH, area_weights=WEIGHTS,
+                                                      save_path=results_path, test_indices=TEST_INDICES, y_pred_std=std_test_recons)
+    error_dict = mean_error_plotter.get_diff_dict()
+    mean_error_plotter.plot(individual=False, show_std=False)
+    mean_error_plotter.plot(individual=True, show_std=True)
+    
     # Latitude-integrated mean error in SST
-    plot_latitude_integrated_mean_error(area=args.area, diff_dict=error, lats=LATS,
-                                        save_path=results_path, diff_std_dict=std_test_recons)
+    latitude_integrated_plotter = LatitudeIntegratedMeanErrorPlotter(area=args.area, diff_dict=error_dict, lats=LATS,
+                                                                     save_path=results_path, diff_std_dict=std_test_recons)
+    latitude_integrated_plotter.plot(individual=False, show_std=False)
+    latitude_integrated_plotter.plot(individual=True, show_std=True)
