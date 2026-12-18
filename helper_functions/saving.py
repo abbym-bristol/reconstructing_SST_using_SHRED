@@ -43,7 +43,7 @@ def unpack_metadata(metadata_file):
     for k, v in metadata.items():
         if k == "test_lag_dates":
             metadata[k] = np.array([date.fromisoformat(string) for string in metadata[k]])
-        if k == "dates":
+        elif k == "dates":
             metadata[k] = {
                 "train": np.array([date.fromisoformat(string) for string in metadata[k]["train"]]),
                 "val": np.array([date.fromisoformat(string) for string in metadata[k]["val"]]),
