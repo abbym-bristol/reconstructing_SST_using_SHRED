@@ -54,7 +54,7 @@ class TimeSeriesEvaluationPlotter(BaseEvaluationPlotter):
         plt.xlabel(self.test_indices["label"])
         plt.ylabel(ylabel)
         plt.grid()
-        # plt.xlim(self.test_indices["values"][0], self.test_indices["values"][-1])
+        plt.xlim(self.test_indices["values"][0], self.test_indices["values"][-1])
 
 
 class AreaWeightedMeanSSTPlotter(TimeSeriesEvaluationPlotter):
@@ -260,7 +260,7 @@ class AreaWeightedMeanErrorPlotter(TimeSeriesEvaluationPlotter):
                     label="±1 std dev",
                 )
             self._configure_time_axis("Area-weighted mean error ($\\degree$C)")
-            plt.legend()
+            plt.legend(bbox_to_anchor=(1,1))
             self._save_and_close(os.path.join(self.save_path, f"area_weighted_mean_error_{name}.png"))
 
 
@@ -386,5 +386,5 @@ class LatitudeIntegratedMeanErrorPlotter(BaseEvaluationPlotter):
             plt.xlabel('Latitude-integrated mean error ($\\degree$C)')
             plt.ylabel('Latitude')
             plt.grid()
-            plt.legend()
+            plt.legend(loc="upper right")
             self._save_and_close(os.path.join(self.save_path, f"lat_int_mean_error_{name}.png"))
